@@ -410,13 +410,13 @@ function defaultState() {
     subtitle: 'Tournoi beach 4x4',
     logo: null,
     settings: {
-      terrains: 3,
+      terrains: 4,
       teamSize: 4,
       pts: { Victoire: 3, Nul: 2, Defaite: 1 },
       criterion: 'Moyenne',
       iterations: 180,
       girlPerTeam: true,
-      startTime: '09:00', durationMin: 120, matchMin: 12, pauseMin: 3,
+      startTime: '20:15', durationMin: 105, matchMin: 12, pauseMin: 4,
       w: { oppRecent: 45, oppHist: 8, mateRecent: 500, mateHist: 40, level: 18, sex: 14 }
     },
     players: [],
@@ -437,10 +437,14 @@ function migrate(s) {
     if (w.mateRecent === 16) w.mateRecent = d.settings.w.mateRecent;
     if (w.mateHist === 3) w.mateHist = d.settings.w.mateHist;
   }
+  // Anciens reglages de base jamais modifies (3 terrains, 9h00, 2 h) et aucun tour joue : on passe aux reglages des soirees ASLM.
+  const set2 = { ...set };
+  if (set.terrains === 3 && set.startTime === '09:00' && set.durationMin === 120 && set.pauseMin === 3 && !(st.history || []).length && !st.current)
+    Object.assign(set2, { terrains: d.settings.terrains, startTime: d.settings.startTime, durationMin: d.settings.durationMin, pauseMin: d.settings.pauseMin });
   return {
     ...d, ...st,
     version: d.version,
-    settings: { ...d.settings, ...set, pts: { ...d.settings.pts, ...(set.pts || {}) }, w },
+    settings: { ...d.settings, ...set2, pts: { ...d.settings.pts, ...(set.pts || {}) }, w },
     players: Array.isArray(st.players) ? fillTeams(st.players) : [],
     history: Array.isArray(st.history) ? st.history : [],
     current: st.current || null,
@@ -1093,11 +1097,15 @@ function renderRanking() {
       <div class="tabs" role="tablist">${tab('', 'Général')}${tab('Fille', 'Filles')}${tab('Garcon', 'Garçons')}</div>
       <div class="row no-print">
         <label class="row small" style="gap:6px"><input type="checkbox" data-action="rankPresent" ${ui.rankPresent ? 'checked' : ''}> Présents seulement</label>
+        <button class="btn accent" data-action="shareResults">📱 Message WhatsApp</button>
         <button class="btn" data-action="exportRanking">Exporter pour Excel</button>
         <button class="btn" data-action="print">Imprimer</button>
       </div>
     </div>
     <p class="muted small" style="margin:0">Classé à la ${crit}. Modifiable dans Réglages.</p>
+    ${ui.shareText ? `<div class="card stack no-print" style="background:var(--yellow-soft)"><b>Message prêt à coller dans WhatsApp</b>
+      <textarea id="shareText" rows="14" style="width:100%;font:14px/1.4 system-ui,sans-serif">${esc(ui.shareText)}</textarea>
+      <div class="row"><button class="btn primary" data-action="copyShare">📋 Copier le message</button><button class="btn" data-action="closeShare">Fermer</button></div></div>` : ''}
     ${rows.length ? `<div class="table-wrap"><table>
       <thead><tr><th class="num">Rang</th><th>Nom</th><th>Niveau</th><th>Sexe</th><th class="num">Matchs</th><th class="num">V</th><th class="num">N</th><th class="num">D</th><th class="num">Points</th><th class="num">Moyenne</th></tr></thead>
       <tbody>${body}</tbody></table></div>` : '<p class="muted">Aucun joueur dans ce classement.</p>'}
@@ -1256,6 +1264,11 @@ function renderSettings() {
             <option value="1" ${S.girlPerTeam !== false ? 'selected' : ''}>Oui, quand il y a assez de filles</option>
             <option value="0" ${S.girlPerTeam === false ? 'selected' : ''}>Non</option>
           </select><small>Si besoin, une fille au repos rentre à la place d’un garçon.</small></div>
+        ${window.ASLM_NO_AUTO_BACKUP ? '' : `<div class="field"><label for="s-autobk">Sauvegarde automatique après chaque tour</label>
+          <select id="s-autobk" data-setting="autoBackup">
+            <option value="1" ${autoBackupOn() ? 'selected' : ''}>Oui, un fichier dans Téléchargements</option>
+            <option value="0" ${autoBackupOn() ? '' : 'selected'}>Non</option>
+          </select><small>Ton plan B : le dernier fichier s’ouvre sur un autre appareil (Réglages › Ouvrir une sauvegarde).</small></div>`}
       </div>
       <div class="form-grid">
         ${num('pts.Victoire', S.pts.Victoire, 0, 20, 'Points pour une victoire', '')}
@@ -1405,6 +1418,13 @@ function genRound() {
   commit(() => { state.current = res.current; });
   toast(`Tour ${res.current.tour} généré`);
 }
+// Sauvegarde automatique : un fichier dans Telechargements apres chaque tour valide (plan B toujours a jour).
+// Par defaut sur ordinateur ; sur telephone chaque fichier demanderait une confirmation, donc desactive (modifiable dans Reglages).
+const autoBackupOn = () => window.ASLM_NO_AUTO_BACKUP ? false : state.settings.autoBackup != null ? state.settings.autoBackup : !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+function autoBackup(tour) {
+  if (!autoBackupOn()) return false;
+  try { download(`sauvegarde_aslm_beach_${today()}_tour${tour}.json`, JSON.stringify(state, null, 1), 'application/json'); return true; } catch (e) { return false; }
+}
 function validateRound() {
   const res = Engine.validate(state);
   if (res.error) { toast(res.error, true); return; }
@@ -1415,7 +1435,8 @@ function validateRound() {
     // planning : le tour prevu suivant s'affiche tout de suite
     if (state.plan && state.plan.rounds.length) { state.current = state.plan.rounds.shift(); nextTour = state.current.tour; }
   });
-  toast(nextTour ? `Tour ${tour} validé. Place au tour ${nextTour}.` : `Tour ${tour} validé. Classement à jour.`);
+  const saved = autoBackup(tour);
+  toast((nextTour ? `Tour ${tour} validé. Place au tour ${nextTour}.` : `Tour ${tour} validé. Classement à jour.`) + (saved ? ' 💾 Sauvegarde dans Téléchargements.' : ''));
 }
 function undoRound() {
   const last = lastTourNo();
@@ -1660,6 +1681,36 @@ function pollPaste() {
 }
 
 function csv(rows) { return '﻿' + rows.map(r => r.map(v => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n'); }
+function resultsMessage() {
+  const tours = lastTourNo();
+  const matches = state.history.length / 2;
+  const played = new Set(state.history.flatMap(r => r.players || [])).size;
+  const byAvg = state.settings.criterion !== 'Total';
+  const score = r => byAvg ? `${fmtAvg(r.s.avg)} pts/match (${r.s.pts} pts, ${r.s.m} matchs)` : `${r.s.pts} pts (${r.s.m} matchs)`;
+  const medal = ['🥇', '🥈', '🥉'];
+  const top = tab => Engine.ranking(state, tab, false).filter(r => r.s.m > 0 && r.rank <= 3);
+  const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const lines = [`🏐 *${state.club} – Compétition beach 4x4* 🎄`, `📅 ${date} · ${tours} tour${tours > 1 ? 's' : ''} · ${played} joueurs · ${matches} matchs`, '', '🏆 *Podium général*'];
+  top('').forEach(r => lines.push(`${medal[r.rank - 1]} ${r.p.name} – ${score(r)}`));
+  const short = (tab, title) => { const t = top(tab); if (t.length) lines.push('', `${title} : ` + t.map(r => `${medal[r.rank - 1]} ${r.p.name}`).join(' · ')); };
+  short('Fille', '👩 *Filles*'); short('Garcon', '👨 *Garçons*');
+  lines.push('', 'Merci à tous pour cette belle soirée et bravo ! 👏');
+  return lines.join('\n');
+}
+function shareResults() {
+  if (!state.history.length) { toast('Aucun tour validé : pas encore de classement à partager.', true); return; }
+  ui.shareText = resultsMessage(); render();
+  copyShare(true);
+}
+function copyShare(auto) {
+  const ta = $('#shareText'); const text = ta ? ta.value : ui.shareText;
+  const done = () => toast('Message copié : colle-le dans WhatsApp.');
+  const manual = () => { if (ta) { ta.focus(); ta.select(); } if (!auto) toast('Sélectionne le texte et copie-le (Ctrl+C).', true); };
+  try {
+    if (navigator.clipboard && window.isSecureContext !== false) navigator.clipboard.writeText(text).then(done, () => { if (ta) { ta.select(); try { document.execCommand('copy') ? done() : manual(); } catch (e) { manual(); } } else manual(); });
+    else if (ta) { ta.select(); document.execCommand('copy') ? done() : manual(); } else manual();
+  } catch (e) { manual(); }
+}
 function exportRanking() {
   const rows = Engine.ranking(state, ui.rankTab, ui.rankPresent);
   const data = [['Rang', 'Nom', 'Niveau', 'Sexe', 'Present', 'Matchs', 'Victoires', 'Nuls', 'Defaites', 'Points', 'Moyenne']]
@@ -1684,6 +1735,7 @@ function setSetting(path, raw) {
   if (path === 'subtitle') { state.subtitle = raw.trim(); return; }
   if (path === 'criterion') { S.criterion = raw === 'Total' ? 'Total' : 'Moyenne'; return; }
   if (path === 'girlPerTeam') { S.girlPerTeam = raw !== '0'; return; }
+  if (path === 'autoBackup') { S.autoBackup = raw === '1'; return; }
   if (path === 'startTime') { if (/^\d{1,2}:\d{2}$/.test(raw)) S.startTime = raw; return; }
   const v = Number(String(raw).replace(',', '.'));
   if (!Number.isFinite(v)) return;
@@ -1771,6 +1823,9 @@ $('#main').addEventListener('click', e => {
     case 'example': commit(() => { state.players = examplePlayers(); }); toast('32 joueurs d’exemple ajoutés'); break;
     case 'rankTab': ui.rankTab = b.dataset.v; render(); break;
     case 'exportRanking': exportRanking(); break;
+    case 'shareResults': shareResults(); break;
+    case 'copyShare': copyShare(); break;
+    case 'closeShare': ui.shareText = ''; render(); break;
     case 'exportHistory': exportHistory(); break;
     case 'print': window.print(); break;
     case 'fullscreen': {

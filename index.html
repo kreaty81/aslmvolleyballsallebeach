@@ -939,30 +939,31 @@ function save() {
 let state = load();
 
 // Joueurs du club ASLM : liste corrigee par l'organisateur (22/11/2026), noms complets ajoutes le 24/11/2026.
-// Format : [nom affiche "Prenom NOM", F ou G, niveau D/I/E, present par defaut (1/0)].
+// Format : [nom affiche "Prenom NOM", F ou G, niveau D/I/E, present par defaut (1/0), equipe].
+// 11/12/2026 : remplacee par la liste de l'organisateur (renommages, niveaux et equipes compris).
 // Les 32 derniers sont nouveaux (sexe corrige par l'organisateur le 24/11/2026).
 const CLUB_ROSTER = [
-  ['Mikael GILLET','G','E',1],['Gael CHAZAL','G','E',1],['Benjamin ALEZRA','G','E',1],['Jean-François GHIO','G','E',1],
-  ['Jennifer DI CRESCENZO','F','E',1],['Florent DUCLOS','G','E',1],['Béchir EL AOUNI','G','E',1],['Xavier EPPSTEIN','G','E',1],
-  ['Hamza BELATRA','G','E',1],['Mickael RECORDS','G','E',1],['Amélie CASSAR','F','E',1],['Yoann MARIE','G','E',1],
-  ['Corentin BOONE','G','E',1],['Pascal MARIE','G','E',1],['Philippe CHAUDRON','G','E',1],['Bruno FOURCY','G','E',1],
-  ['Colomba SULPICE','F','I',1],['Damien LAGRANGE','G','I',1],['Amaury EGLIE-RICHTERS','G','I',1],['Mathieu GUEUDIN','G','I',1],
-  ['Nicolas ANDRE','G','I',1],['Raphael DANA','G','I',1],['Christophe LAURENT','G','I',1],['Christian BROCHETON','G','I',1],
-  ['Arnaud MONSERRAT','G','I',1],['Pierre-Olivier JUPPE','G','I',1],['Olivier DUFOUR','G','I',1],['Lionel VERNAZOBRES','G','I',1],
-  ['Christian BERTHOLET','G','I',1],['Alexia SAUVARD','F','I',1],['Charlotte MUTAFIAN','F','I',1],['Maelia BORN-MIRANDA','F','I',1],
-  ['Méline LOUSTAU','F','I',1],['Harold BENHAMOU','G','I',1],['Jean-Baptiste PERICAUD','G','I',1],['Abderrazak ESSAFAOUI','G','I',1],
-  ['Yassine MEDDEB','G','I',1],['Julien GRANDJEAN','G','I',1],['Florent CANDELA','G','I',1],['Sebastien BOJO','G','I',1],
-  ['Cédric HURTREL','G','I',1],['Ruddy MARTON','G','I',1],['Marco MATOS','G','I',1],['Sarah CRUON','F','I',1],
-  ['Estelle GARD','F','I',1],['India MONTANELLA','F','I',1],['Aurélie MORGE','F','I',1],['Odessa GUILLOU','F','I',1],
-  ['Claire GODART','G','I',1],
-  ['Laura BRES','F','E',1],['Noah CHELLE','G','E',1],['Thomas BLAISE','G','E',1],['Lia SIMON','F','I',1],
-  ['Charlotte BARISONE','F','I',1],['Barbara MARTIN-LANZA','F','I',1],['Cédric CHEBOUN','G','I',1],['Thomas CHAMBON','G','I',1],
-  ['Elise FORTIN','F','I',1],['Henry HERVANT','G','I',1],['Chloé PUSSACQ','F','D',1],['Manon RIEULIER','F','D',1],
-  ['Jérome MILLOTTE','G','D',1],['Sawsen EL BAHRI','G','D',1],['Tayeb HABIBALLAH','G','D',1],['Marylys HILAIRE','F','D',1],
-  ['Baptiste ELLEQUAIN','G','D',1],['Marine ANDRE','F','D',1],['Océane PALLARES','F','D',1],['Lucie HAUSER','F','D',1],
-  ['Alicia DA SILVA','F','D',1],['Dany ROARD','G','D',1],['Ethan SIBRIL','G','D',1],['Alphonse DROUAN','G','D',1],
-  ['Maria ALONSO','F','D',1],['Romane SIMOND','G','D',1],['Margaux FALCONIS','F','D',1],['Emmanuelle PELLER','F','D',1],
-  ['Christophe CARUGATI','G','D',1],['Pierre COMMINGE','G','D',1],['Magali LEGRAS','F','D',1],['Quentin ROUVIER','G','D',1]
+  ['Mikael GILLET','G','E',1,'ASLM 1'],['Gael CHAZAL','G','E',1,'ASLM 1'],['Benjamin ALEZRA','G','E',1,'ASLM 1'],['Jeff GHIO','G','E',1,'ASLM 1'],
+  ['Jennifer DI CRESCENZO','F','E',1,'ASLM 1'],['Florent DUCLOS','G','E',1,'ASLM 1'],['Béchir EL AOUNI','G','E',1,'ASLM 1'],['Xavier EPPSTEIN','G','E',1,'ASLM 1'],
+  ['Hamza BELATRA','G','E',1,'ASLM 1'],['Tamalou','G','E',1,'ASLM 1'],['Amélie CASSAR','F','E',1,'ASLM 1'],['Yoann MARIE','G','E',1,'ASLM 1'],
+  ['Corentin BOONE','G','E',1,'ASLM 1'],['Pascal MARIE','G','E',1,'ASLM 1'],['Philippe CHAUDRON','G','E',1,'ASLM 1'],['Bruno FOURCY','G','E',1,'ASLM 1'],
+  ['Colomba SULPICE','F','I',1,'ASLM 2'],['Damien LAGRANGE','G','I',1,'ASLM 2'],['Amaury EGLIE-RICHTERS','G','I',1,'ASLM 2'],['Mathieu GUEUDIN','G','D',1,'ASLM 2'],
+  ['Nicolas ANDRE','G','I',1,'ASLM 2'],['Raphael DANA','G','I',1,'ASLM 2'],['Christophe LAURENT','G','E',1,'ASLM 2'],['Christian BROCHETON','G','I',1,'ASLM 2'],
+  ['Arnaud MONSERRAT','G','I',1,'ASLM 2'],['PO JUPPE','G','I',1,'ASLM 2'],['Olivier DUFOUR','G','I',1,'ASLM 2'],['Lionel VERNAZOBRES','G','I',1,'ASLM 2'],
+  ['Christian BERTHOLET','G','I',1,'ASLM 2'],['Alexia SAUVARD','F','I',1,'ASLM 2'],['Charlotte MUTAFIAN','F','I',1,'ASLM 2'],['Maelia BORN-MIRANDA','F','I',1,'ASLM 2'],
+  ['Méline LOUSTAU','F','I',1,'ASLM 2'],['Harold BENHAMOU','G','I',1,'ASLM 3'],['JB PERICAUD','G','I',1,'ASLM 3'],['Zak','G','E',1,'ASLM 3'],
+  ['Yassine MEDDEB','G','I',1,'ASLM 3'],['Julien GRANDJEAN','G','E',1,'ASLM 3'],['Florent CANDELA','G','I',1,'ASLM 3'],['Dark','G','E',1,'ASLM 3'],
+  ['Cédric HURTREL','G','I',1,'ASLM 3'],['Ruddy MARTON','G','I',1,'ASLM 3'],['Marco MATOS','G','I',1,'ASLM 3'],['Sarah CRUON','F','I',1,'ASLM 3'],
+  ['Estelle GARD','F','I',1,'ASLM 3'],['India MONTANELLA','F','I',1,'ASLM 3'],['Aurélie MORGE','F','I',1,'ASLM 3'],['Odessa GUILLOU','F','I',1,'ASLM 3'],
+  ['Claire GODART','G','I',1,'ASLM 3'],['Laura BRES','F','E',1,'ASLM 1'],['Noah CHELLE','G','E',1,'ASLM 1'],['Thomas BLAISE','G','E',1,'ASLM 1'],
+  ['Lia SIMON','F','I',1,'4x4'],['Charlotte BARISONE','F','I',1,'ASLM 2'],['Barbara MARTIN-LANZA','F','I',1,'ASLM 3'],['Cédric CHEBOUN','G','I',1,'ASLM 3'],
+  ['Thomas CHAMBON','G','I',1,'ASLM 3'],['Elise FORTIN','F','I',1,'ASLM 3'],['Henry HERVANT','G','I',1,'ASLM 3'],['Chloé PUSSACQ','F','D',1,'Loisir'],
+  ['Manon RIEULIER','F','D',1,'Loisir'],['Jérome MILLOTTE','G','D',1,'Loisir'],['Sawsen EL BAHRI','G','D',1,'Loisir'],['Tayeb HABIBALLAH','G','D',1,'Loisir'],
+  ['Marylys HILAIRE','F','D',1,'Loisir'],['Baptiste ELLEQUAIN','G','D',1,'Loisir'],['Marine ANDRE','F','D',1,'Loisir'],['Océane PALLARES','F','D',1,'Loisir'],
+  ['Lucie HAUSER','F','D',1,'Loisir'],['Alicia DA SILVA','F','D',1,'Loisir'],['Dany ROARD','G','D',1,'Loisir'],['Ethan SIBRIL','G','D',1,'Loisir'],
+  ['Alphonse DROUAN','G','D',1,'Loisir'],['Maria ALONSO','F','D',1,'Loisir'],['Romane SIMOND','G','D',1,'Loisir'],['Margaux FALCONIS','F','D',1,'Loisir'],
+  ['Emmanuelle PELLER','F','D',1,'Loisir'],['Christophe CARUGATI','G','D',1,'Loisir'],['Pierre COMMINGE','G','D',1,'Loisir'],['Magali LEGRAS','F','I',1,'Loisir'],
+  ['Quentin ROUVIER','G','D',1,'Loisir'],['JUL','G','E',1,'ASLM 1'],['dalila karoui','F','I',1,'Loisir'],['Sebastien BOJO','G','I',1,'ASLM 3']
 ];
 // Anciens noms (surnoms des listes de maillots) -> noms complets, pour mettre a jour une liste deja enregistree.
 const ROSTER_RENAMES = [
@@ -1009,9 +1010,9 @@ let rosterAdded = 0, rosterRenamed = 0;
   if (todo('niveaux-2026-11-24')) for (const [name, , lv] of CLUB_ROSTER) { const p = find(name); if (p && p.level !== LV[lv]) { p.level = LV[lv]; rosterRenamed++; } }
   // 4. ajouter les joueurs qui manquent : une seule fois (premiere installation).
   // Ensuite la liste de l'utilisateur fait foi : un joueur renomme ou supprime ne revient plus.
-  if (todo('niveaux-2026-11-24')) for (const [name, sx, lv, pres] of CLUB_ROSTER) {
+  if (todo('niveaux-2026-11-24')) for (const [name, sx, lv, pres, team] of CLUB_ROSTER) {
     if (find(name)) continue;
-    state.players.push({ name, level: LV[lv], sex: sx === 'F' ? 'Fille' : 'Garcon', present: !!pres });
+    state.players.push({ name, level: LV[lv], sex: sx === 'F' ? 'Fille' : 'Garcon', present: !!pres, ...(team !== undefined ? { team } : {}) });
     rosterAdded++;
   }
   // 5. (11/12/2026) retirer les anciens noms recrees par erreur apres un renommage
@@ -1021,6 +1022,27 @@ let rosterAdded = 0, rosterRenamed = 0;
       if (o && nw && o !== nw) { state.players.splice(state.players.indexOf(o), 1); rosterRenamed++; }
     }
     state.rosterSteps.push('doublons-2026-12-11'); changed = true;
+  }
+  // 6. (11/12/2026) appareils qui avaient l'ancienne liste (telephone, site en ligne) : on met la liste de l'organisateur.
+  // Anciens noms renommes, joueurs ajoutes, niveaux / sexes / equipes ; une seule fois, ensuite la liste de l'appareil fait foi.
+  if (todo('liste-2026-12-11')) {
+    const renames = [['Jean-François GHIO', 'Jeff GHIO'], ['Pierre-Olivier JUPPE', 'PO JUPPE'], ['Jean-Baptiste PERICAUD', 'JB PERICAUD'], ['Mickael RECORDS', 'Tamalou'], ['Abderrazak ESSAFAOUI', 'Zak']];
+    const swap = (oldN, neu) => {
+      const rp = x => key(x) === key(oldN) ? neu : x, rpl = a => Array.isArray(a) ? a.map(rp) : a;
+      for (const r of state.history) { r.players = rpl(r.players); r.bench = rpl(r.bench); r.absents = rpl(r.absents); }
+      for (const rd of [state.current, ...((state.plan && state.plan.rounds) || [])]) if (rd) { (rd.teams || []).forEach(tm => { tm.players = rpl(tm.players); }); rd.bench = rpl(rd.bench); rd.absents = rpl(rd.absents); }
+    };
+    for (const [oldN, neu] of renames) {
+      const o = find(oldN); if (!o) continue;
+      if (find(neu)) state.players.splice(state.players.indexOf(o), 1); else o.name = neu;
+      swap(oldN, neu); rosterRenamed++;
+    }
+    for (const [name, sx, lv, pres, team] of CLUB_ROSTER) {
+      const q = find(name), sex = sx === 'F' ? 'Fille' : 'Garcon';
+      if (!q) { state.players.push({ name, level: LV[lv], sex, present: !!pres, team: team || '' }); rosterAdded++; continue; }
+      if (q.level !== LV[lv] || q.sex !== sex || (team !== undefined && q.team !== team)) { q.level = LV[lv]; q.sex = sex; if (team !== undefined) q.team = team; rosterRenamed++; }
+    }
+    state.rosterSteps.push('liste-2026-12-11'); changed = true;
   }
   for (const s of ROSTER_STEPS) if (todo(s)) { state.rosterSteps.push(s); changed = true; }
   if (changed || rosterAdded || rosterRenamed) {

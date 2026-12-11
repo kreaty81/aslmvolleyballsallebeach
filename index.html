@@ -427,14 +427,12 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @keyframes courtShine{from{background-position:100% 0}to{background-position:0% 0}}
 @keyframes courtGlow{0%,100%{box-shadow:0 0 0 2px #D62828,0 0 18px rgba(214,40,40,.55)}50%{box-shadow:0 0 0 2px #D62828,0 0 4px rgba(214,40,40,.15)}}
-@media (prefers-reduced-motion:reduce){.court.live,.court.live>header{animation:none}}
 
 /* Ecran : terrains en jeu en rouge qui scintillent (le tour suivant reste bleu) */
 .fx-court.live,.fx-court.played{border:2px solid #D62828}
 .fx-court.played .fx-ch{background:#D62828}
 .fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.fx-court.live,.fx-court.live .fx-ch{animation:none}}
 
 /* Telephone et tablette : menu en colonne derriere un bouton, sauvegarde en simple icone */
 .menu-btn{display:none}
@@ -489,6 +487,11 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
   .fx-side td{padding:5px 6px}
 }
 @media (max-height:500px) and (min-width:701px){.fx-sec .fx-grid{grid-template-columns:1fr 1fr}}
+
+/* Badge F / G devant le prenom (Tour en cours et Ecran) */
+.team.big li .sx,.fx-team li .sx{font-family:system-ui,"Segoe UI",sans-serif;font-stretch:normal;font-weight:900;font-size:.5em;line-height:1;padding:.18em .32em;border-radius:.3em;color:#fff;flex:none}
+.fx-team li .sx{display:inline-block;margin-right:.25em;vertical-align:.35em}
+.team.big li{gap:4px}
 </style>
 </head>
 <body>
@@ -1113,7 +1116,7 @@ function shortName(name) {
 }
 // Tour en cours : tous les prenoms a la meme taille, la plus grande ou le plus long tient en entier
 // largeur exacte du texte (scrollWidth arrondit et laisse passer les "..." )
-function tooWide(el) { const box = el.tagName === 'LI' ? el : el.closest('li') || el; const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width > box.clientWidth - 1; }
+function tooWide(el) { const box = el.tagName === 'LI' ? el : el.closest('li') || el; const r = document.createRange(); r.selectNodeContents(el); const b = box.getBoundingClientRect(); return r.getBoundingClientRect().right > b.left + box.clientWidth - 1; }
 function fitCourts() {
   const box = document.querySelector('.courts'); if (!box) return;
   const nms = [...box.querySelectorAll('.team.big .nm')];
@@ -1126,10 +1129,14 @@ function roundLen(rounds) {
   for (const rd of rounds) if (rd) for (const tm of rd.teams) for (const n of tm.players) m = Math.max(m, shortName(n).length);
   return m;
 }
-function playerTag(name, short) {
-  if (short === true) return `<li><span class="nm" title="${esc(name)}">${esc(shortName(name))}</span></li>`;
+function sexTag(name) {
   const p = playerByName(name);
-  const sx = p ? (p.sex === 'Fille' ? '<span class="sx f" title="Fille">F</span>' : '<span class="sx g" title="Garçon">G</span>') : '';
+  return p ? (p.sex === 'Fille' ? '<span class="sx f" title="Fille">F</span>' : '<span class="sx g" title="Garçon">G</span>') : '';
+}
+function playerTag(name, short) {
+  if (short === true) return `<li>${sexTag(name)}<span class="nm" title="${esc(name)}">${esc(shortName(name))}</span></li>`;
+  const p = playerByName(name);
+  const sx = sexTag(name);
   const lv = p ? `<span class="lv" title="${esc(LEVEL_LABEL[p.level])}">${LEVEL_SHORT[p.level]}</span>` : '';
   return `<li>${sx}<span class="nm">${esc(name)}</span>${lv}</li>`;
 }
@@ -1408,7 +1415,7 @@ function renderScreenFull() {
   const c = state.current, pl = state.plan;
   const top = Engine.ranking(state, '', false).filter(r => r.s.m).slice(0, 8);
   const ecart = state.settings.criterion === 'Ecart';
-  const team = x => `<div class="fx-team"><span class="fx-code">${esc(x.code)}</span><ul>${x.players.map(n => `<li>${esc(shortName(n))}</li>`).join('')}</ul></div>`;
+  const team = x => `<div class="fx-team"><span class="fx-code">${esc(x.code)}</span><ul>${x.players.map(n => `<li>${sexTag(n)}${esc(shortName(n))}</li>`).join('')}</ul></div>`;
   const courtsOf = (rd, live) => {
     const out = [];
     for (let t = 1; t <= rd.teams.length / 2; t++) {

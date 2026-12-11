@@ -435,12 +435,32 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.fx-court.live,.fx-court.live .fx-ch{animation:none}}
+
+/* Telephone et tablette : menu en colonne derriere un bouton, sauvegarde en simple icone */
+.menu-btn{display:none}
+@media (max-width:800px){
+  .nav-row{position:relative;align-items:center;gap:8px;padding-top:6px;padding-bottom:6px}
+  .nav-band .band-inner{padding-top:6px}
+  .nav-brand{margin:0}
+  .nav-brand img{height:34px}
+  .menu-btn{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:42px;padding:0 14px;border:0;border-radius:10px;background:rgba(255,255,255,.12);color:var(--yellow);font-weight:800;font-size:16px;cursor:pointer;text-align:left}
+  .menu-btn .mb-ico{font-size:20px;line-height:1}
+  .menu-btn #menuCur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.menu-open .menu-btn{background:var(--yellow);color:#1D2433}
+  .nav-row nav{display:none}
+  body.menu-open .nav-row nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--blue);padding:8px 12px 14px;box-shadow:0 10px 20px rgba(0,0,0,.25);overflow:visible}
+  body.menu-open nav button{width:100%;text-align:left;font-size:17px;padding:13px 14px;border-radius:10px}
+  .save-btn{margin:0;width:42px;height:42px;padding:0;font-size:20px;display:grid;place-items:center;flex:none}
+  .save-btn .sv-txt{display:none}
+  .nav-save{display:none}
+}
 </style>
 </head>
 <body>
 <div class="top nav-band">
   <div class="band-inner nav-row">
     <div class="nav-brand"><button type="button" class="logo-btn" data-refresh title="Actualiser" aria-label="Actualiser"><img id="logo" alt="Logo du club"><span class="rf" aria-hidden="true">⟳</span></button><div class="nb-txt"><b id="clubName"></b><span id="clubSub"></span></div></div>
+    <button type="button" id="menuBtn" class="menu-btn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="nav"><span class="mb-ico" aria-hidden="true">☰</span><span id="menuCur"></span></button>
     <nav id="nav" aria-label="Sections">
       <button data-view="reglages">Réglages</button>
       <button data-view="joueurs">Joueurs</button>
@@ -450,7 +470,7 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
       <button data-view="ecran">Écran</button>
     </nav>
     <span class="nav-save" id="saveState"></span>
-    <button id="saveBtn" class="save-btn" type="button" title="Enregistrer un fichier de sauvegarde (joueurs, niveaux, sexes, tours) dans Téléchargements">💾 Sauvegarder</button>
+    <button id="saveBtn" class="save-btn" type="button" title="Enregistrer un fichier de sauvegarde (joueurs, niveaux, sexes, tours) dans Téléchargements" aria-label="Sauvegarder">💾<span class="sv-txt"> Sauvegarder</span></button>
   </div>
 </div>
 <main id="main"></main>
@@ -1094,6 +1114,8 @@ function renderHeader() {
     logo.src = want;
   }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const cur = document.querySelector(`#nav button[data-view="${view}"]`), mc = $('#menuCur');
+  if (mc) mc.textContent = cur ? cur.textContent : 'Menu';
   $('#saveState').textContent = !storageOk ? 'Sauvegarde auto indisponible'
     : lastSaved ? 'Enregistré à ' + lastSaved.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Sauvegarde automatique';
 }
@@ -2035,7 +2057,12 @@ function examplePlayers() {
 /* =====================================================================
    Evenements
    ===================================================================== */
-$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) { setMenu(false); go(b.dataset.view); } });
+// Menu telephone : le bouton ouvre / ferme la liste des onglets ; un clic ailleurs la ferme
+function setMenu(open) { document.body.classList.toggle('menu-open', open); const m = $('#menuBtn'); if (m) m.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+$('#menuBtn').addEventListener('click', e => { e.stopPropagation(); setMenu(!document.body.classList.contains('menu-open')); });
+document.addEventListener('click', e => { if (document.body.classList.contains('menu-open') && !e.target.closest('#nav, #menuBtn')) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-action]');

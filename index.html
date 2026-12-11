@@ -422,9 +422,8 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 
 /* Tour en cours : terrains en jeu en rouge qui scintillent ; resultat saisi = rouge fixe */
 .court.live,.court.played{border-color:#D62828}
-.court.live>header,.court.played>header{background:#fff;color:var(--blue);border-bottom:3px solid #D62828}
-.court.live>header small,.court.played>header small{color:var(--muted);opacity:1}
-.court.live>header{background:linear-gradient(100deg,#fff 0%,#fff 36%,#ffd3cf 50%,#fff 64%,#fff 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
+.court.live>header,.court.played>header{background:#D62828}
+.court.live>header{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @keyframes courtShine{from{background-position:100% 0}to{background-position:0% 0}}
 @keyframes courtGlow{0%,100%{box-shadow:0 0 0 2px #D62828,0 0 18px rgba(214,40,40,.55)}50%{box-shadow:0 0 0 2px #D62828,0 0 4px rgba(214,40,40,.15)}}
@@ -432,8 +431,8 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 
 /* Ecran : terrains en jeu en rouge qui scintillent (le tour suivant reste bleu) */
 .fx-court.live,.fx-court.played{border:2px solid #D62828}
-.fx-court.played .fx-ch,.fx-court.live .fx-ch{background:#fff;color:var(--blue);border-bottom:3px solid #D62828}
-.fx-court.live .fx-ch{background:linear-gradient(100deg,#fff 0%,#fff 36%,#ffd3cf 50%,#fff 64%,#fff 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
+.fx-court.played .fx-ch{background:#D62828}
+.fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.fx-court.live,.fx-court.live .fx-ch{animation:none}}
 

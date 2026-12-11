@@ -504,10 +504,14 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .tmr-rs{padding-left:10px;padding-right:10px}
 @keyframes tmrPulse{50%{transform:scale(1.06)}}
 @keyframes tmrBlink{50%{background:#8E1414}}
-.fx-tmr{margin-left:auto}
-.fx-tmr .tmr{font-size:5vh;padding:.3vh 1.2vw;border-radius:12px}
-.fx-tmr .btn{font-size:1.8vh}
+.fx-tmr{margin-left:auto;margin-right:auto}
+.fx-tmr .tmr{font-size:8.5vh;line-height:1;padding:.6vh 1.6vw;border-radius:14px;background:#14213D;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);letter-spacing:.02em}
+.fx-tmr .tmr.run{background:#14213D;color:#7CF2A6}
+.fx-tmr .tmr.soon{background:#14213D;color:var(--yellow)}
+.fx-tmr .tmr.end{background:#D62828;color:#fff;font-size:5.5vh;padding:1.5vh 1.6vw}
+.fx-tmr .tmr.pause{background:#3A4660;color:#C9D2E3}
 .fx-tmr + .fx-tour{margin-left:0}
+.fx-tmr .btn{font-size:1.8vh}
 /* Annonce du prochain tour (Ecran) */
 .fx{position:relative}
 .fx-next{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#14213D;color:#fff;font-size:3.6vh;font-weight:700;padding:1vh 0;overflow:hidden;white-space:nowrap;box-shadow:0 -4px 16px rgba(0,0,0,.25)}

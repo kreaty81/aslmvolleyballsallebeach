@@ -422,8 +422,9 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 
 /* Tour en cours : terrains en jeu en rouge qui scintillent ; resultat saisi = rouge fixe */
 .court.live,.court.played{border-color:#D62828}
-.court.live>header,.court.played>header{background:#D62828}
-.court.live>header{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
+.court.live>header,.court.played>header{background:#fff;color:var(--blue);border-bottom:3px solid #D62828}
+.court.live>header small,.court.played>header small{color:var(--muted);opacity:1}
+.court.live>header{background:linear-gradient(100deg,#fff 0%,#fff 36%,#ffd3cf 50%,#fff 64%,#fff 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @keyframes courtShine{from{background-position:100% 0}to{background-position:0% 0}}
 @keyframes courtGlow{0%,100%{box-shadow:0 0 0 2px #D62828,0 0 18px rgba(214,40,40,.55)}50%{box-shadow:0 0 0 2px #D62828,0 0 4px rgba(214,40,40,.15)}}
@@ -431,8 +432,8 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 
 /* Ecran : terrains en jeu en rouge qui scintillent (le tour suivant reste bleu) */
 .fx-court.live,.fx-court.played{border:2px solid #D62828}
-.fx-court.played .fx-ch{background:#D62828}
-.fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
+.fx-court.played .fx-ch,.fx-court.live .fx-ch{background:#fff;color:var(--blue);border-bottom:3px solid #D62828}
+.fx-court.live .fx-ch{background:linear-gradient(100deg,#fff 0%,#fff 36%,#ffd3cf 50%,#fff 64%,#fff 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.fx-court.live,.fx-court.live .fx-ch{animation:none}}
 
@@ -454,6 +455,41 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
   .save-btn .sv-txt{display:none}
   .nav-save{display:none}
 }
+
+/* Ecran : badge du tour moins gros */
+.fx-tour{font-size:3vh;padding:.4vh 1vw;border-radius:10px}
+/* Ecran sur telephone (debout ou couche) : page qui defile au doigt, textes en taille fixe */
+@media (max-width:700px), (max-height:500px){
+  body.fx-on main{height:auto !important;overflow:visible;padding:10px}
+  .fx{height:auto;gap:10px}
+  .fx-head{gap:10px;flex-wrap:nowrap}
+  .fx-head img{height:44px;padding:3px 5px;border-radius:9px}
+  .fx-head .logo-btn .rf{width:18px;height:18px;font-size:12px;right:-4px;bottom:-4px}
+  .fx-title b{font-size:17px}
+  .fx-title span{display:none}
+  .fx-tour{font-size:16px;padding:4px 10px;border-radius:8px}
+  .fx-btns .btn,.fx-exit{font-size:13px;padding:6px 9px}
+  .fx-pause{display:none !important}
+  .fx-body{display:flex;flex-direction:column;gap:12px}
+  .fx-scroll{overflow:visible;cursor:default}
+  .fx-track{animation:none !important;transform:none !important}
+  .fx-st{font-size:18px;margin-bottom:8px}
+  .fx-sec{margin-bottom:14px}
+  .fx-sec .fx-grid{grid-template-columns:1fr;gap:10px}
+  .fx-ch{font-size:17px;padding:6px 12px}
+  .fx-team{padding:6px 10px;gap:10px}
+  .fx-code{width:38px;height:38px;font-size:21px;border-radius:8px}
+  .fx-team ul{gap:2px 10px}
+  .fx-team li{font-size:calc(25px * var(--k, 1))}
+  .fx-vs{font-size:12px}
+  .fx-side{overflow:visible;gap:12px}
+  .fx-side .card{padding:10px 12px}
+  .fx-side h2{font-size:17px;margin-bottom:6px}
+  .fx-side .fx-bench .chip{font-size:15px;padding:3px 8px}
+  .fx-side table{font-size:14px}
+  .fx-side td{padding:5px 6px}
+}
+@media (max-height:500px) and (min-width:701px){.fx-sec .fx-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -1403,6 +1439,7 @@ function renderScreenFull() {
     </div></div>`;
 }
 // Defilement continu : si les terrains ne tiennent pas dans l'ecran, la liste monte doucement en boucle.
+const FX_PHONE = '(max-width:700px), (max-height:500px)';
 function startScroll() {
   const box = $('#fxScroll'), tr = $('#fxTrack');
   if (!box || !tr || tr.dataset.loop) return;
@@ -1412,6 +1449,7 @@ function startScroll() {
   for (let k = 0.97; k > 0.5 && lis.some(tooWide); k -= 0.03) tr.style.setProperty('--k', k.toFixed(2));
   const h = tr.scrollHeight, over = h > box.clientHeight + 4;
   const btn = $('#fxPauseBtn');
+  if (matchMedia(FX_PHONE).matches) { if (btn) btn.style.display = 'none'; return; }
   if (btn) btn.style.display = over ? '' : 'none';
   if (!over) return;
   // en pause : barre de defilement pour monter / descendre a la main
@@ -2057,6 +2095,7 @@ function examplePlayers() {
 /* =====================================================================
    Evenements
    ===================================================================== */
+try { matchMedia(FX_PHONE).addEventListener('change', () => { if (view === 'ecran') render(); }); } catch (e) {}
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) { setMenu(false); go(b.dataset.view); } });
 // Menu telephone : le bouton ouvre / ferme la liste des onglets ; un clic ailleurs la ferme
 function setMenu(open) { document.body.classList.toggle('menu-open', open); const m = $('#menuBtn'); if (m) m.setAttribute('aria-expanded', open ? 'true' : 'false'); }

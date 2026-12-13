@@ -791,7 +791,7 @@ const Engine = {
     const act = present.map(p => {
       const pl = H.playedLast.has(p.name), pp = H.playedPrev.has(p.name);
       const m = st.get(p.name).m, b = H.bench.get(p.name) || 0;
-      return { name: p.name, lv: lvVal(p.level, S), sx: p.sex === 'Fille' ? 1 : 0, m, b, debt: b - rate * (m + b), rk: rng(), consec: pl && pp ? 2 : (pl ? 1 : 0), pl };
+      return { name: p.name, lv: lvVal(p.level, S), ex: p.level === 'Expert' ? 1 : 0, de: p.level === 'Debutant' ? 1 : 0, sx: p.sex === 'Fille' ? 1 : 0, m, b, debt: b - rate * (m + b), rk: rng(), consec: pl && pp ? 2 : (pl ? 1 : 0), pl };
     });
     // Personne ne se repose deux tours de suite : ceux qui etaient au repos (ou pas encore la) jouent en priorite,
     // puis ceux qui se sont le plus reposes par rapport a leur part.
@@ -827,6 +827,28 @@ const Engine = {
       benchArr.splice(benchArr.indexOf(g), 1); benchArr.unshift(girl);
       extra--;
     }
+    // Meme composition face a face : il faut un nombre pair d'experts et de debutants sur le terrain.
+    // Si ce n'est pas le cas, on echange un joueur retenu avec un joueur au repos du meme sexe,
+    // seulement entre joueurs de priorite presque egale (la rotation reste juste).
+    for (let pass = 0; pass < 2; pass++) {
+      const oE = sel.reduce((s, a) => s + a.ex, 0) % 2, oD = sel.reduce((s, a) => s + a.de, 0) % 2;
+      if (!oE && !oD) break;
+      let bestSw = null, bestC = Infinity;
+      for (const x of sel) {
+        if (isForced(x)) continue;
+        for (const y of benchArr) {
+          if (y.sx !== x.sx || (isForced(y) && !isForced(x)) || x.debt - y.debt > 0.01) continue;
+          const fix = ((oE && (y.ex - x.ex) % 2) ? 1 : 0) + ((oD && (y.de - x.de) % 2) ? 1 : 0);
+          const harm = ((!oE && (y.ex - x.ex) % 2) ? 1 : 0) + ((!oD && (y.de - x.de) % 2) ? 1 : 0);
+          if (fix - harm <= 0) continue;
+          const cst = -(fix - harm) * 10 + Math.max(0, x.debt - y.debt) + (x.consec < y.consec ? 0.5 : 0);
+          if (cst < bestC) { bestC = cst; bestSw = [x, y]; }
+        }
+      }
+      if (!bestSw) break;
+      const [x, y] = bestSw;
+      sel.splice(sel.indexOf(x), 1, y); benchArr.splice(benchArr.indexOf(y), 1, x);
+    }
     const bench = benchArr.map(a => a.name);
 
     const totL = sel.reduce((t, a) => t + a.lv, 0), totS = sel.reduce((t, a) => t + a.sx, 0);
@@ -838,7 +860,12 @@ const Engine = {
     const gLo = Math.floor(tgS), gHi = Math.ceil(tgS);
     const lLo = Math.floor(tgL), lHi = Math.ceil(tgL);
     // Repartition des confirmes et des debutants : le meme nombre (a 1 pres) dans chaque equipe.
-    const exT = sel.filter(a => a.lv === 3).length / NT, deT = sel.filter(a => a.lv === 1).length / NT;
+    const exT = sel.filter(a => a.ex).length / NT, deT = sel.filter(a => a.de).length / NT;
+    // Volley : sur un meme terrain, les deux equipes ont la meme composition (autant d'experts, autant de debutants),
+    // pour qu'un expert ait toujours un expert en face. Regle prioritaire sur tout le reste.
+    const COMP = 20000;
+    const compPen = (A, B) => (Math.abs(A.ex - B.ex) + Math.abs(A.de - B.de)) * COMP;
+    const courtPen = (teams, k) => compPen(teams[2 * k], teams[2 * k + 1]);
     const band = (v, tg) => v < Math.floor(tg) ? Math.floor(tg) - v : v > Math.ceil(tg) ? v - Math.ceil(tg) : 0;
 
     // Note d'une equipe : plus elle est basse, mieux c'est.
@@ -852,7 +879,7 @@ const Engine = {
       // l'equilibre des niveaux passe avant le fait d'eviter les memes coequipiers
       s += lOut * 3000;
       let ex = 0, de = 0;
-      for (const q of tm.members) { if (q.lv === 3) ex++; else if (q.lv === 1) de++; }
+      for (const q of tm.members) { ex += q.ex; de += q.de; }
       s += (band(ex, exT) + band(de, deT)) * 900;
       for (let i = 0; i < tm.members.length; i++) for (let j = i + 1; j < tm.members.length; j++) {
         const a = tm.members[i].name, b = tm.members[j].name;
@@ -868,20 +895,23 @@ const Engine = {
         changed = false;
         for (let a = 0; a < NT; a++) for (let b = a + 1; b < NT; b++) {
           const A = teams[a], B = teams[b];
+          const ka = a >> 1, kb = b >> 1;
+          const cps = () => courtPen(teams, ka) + (ka !== kb ? courtPen(teams, kb) : 0);
           for (let i = 0; i < A.members.length; i++) for (let j = 0; j < B.members.length; j++) {
             const x = A.members[i], y = B.members[j];
-            A.members[i] = y; B.members[j] = x;
-            A.lv += y.lv - x.lv; B.lv += x.lv - y.lv; A.sx += y.sx - x.sx; B.sx += x.sx - y.sx;
+            const before = sc[a] + sc[b] + cps();
+            const mv = s => { A.lv += s * (y.lv - x.lv); B.lv -= s * (y.lv - x.lv); A.sx += s * (y.sx - x.sx); B.sx -= s * (y.sx - x.sx);
+              A.ex += s * (y.ex - x.ex); B.ex -= s * (y.ex - x.ex); A.de += s * (y.de - x.de); B.de -= s * (y.de - x.de); };
+            A.members[i] = y; B.members[j] = x; mv(1);
             const na = teamScore(A), nb = teamScore(B);
-            if (na + nb < sc[a] + sc[b] - 1e-9) { sc[a] = na; sc[b] = nb; changed = true; }
-            else {
-              A.members[i] = x; B.members[j] = y;
-              A.lv -= y.lv - x.lv; B.lv -= x.lv - y.lv; A.sx -= y.sx - x.sx; B.sx -= x.sx - y.sx;
-            }
+            if (na + nb + cps() < before - 1e-9) { sc[a] = na; sc[b] = nb; changed = true; }
+            else { A.members[i] = x; B.members[j] = y; mv(-1); }
           }
         }
       }
-      return sc.reduce((s, v) => s + v, 0);
+      let tot = sc.reduce((s, v) => s + v, 0);
+      for (let k = 0; k < NT / 2; k++) tot += courtPen(teams, k);
+      return tot;
     };
 
     const cands = [];
@@ -890,7 +920,7 @@ const Engine = {
       const idx = sel.map((_, i) => i);
       for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
       idx.sort((a, b) => sel[b].lv - sel[a].lv || sel[a].m - sel[b].m);
-      const teams = Array.from({ length: NT }, () => ({ members: [], lv: 0, sx: 0 }));
+      const teams = Array.from({ length: NT }, () => ({ members: [], lv: 0, sx: 0, ex: 0, de: 0 }));
       for (const i of idx) {
         const p = sel[i];
         let bt = 0, bs = Infinity;
@@ -905,9 +935,11 @@ const Engine = {
           if (sc < bs) { bs = sc; bt = t; }
         }
         const tm = teams[bt];
-        tm.members.push(p); tm.lv += p.lv; tm.sx += p.sx;
+        tm.members.push(p); tm.lv += p.lv; tm.sx += p.sx; tm.ex += p.ex; tm.de += p.de;
       }
-      cands.push({ teams, score: teams.reduce((s, tm) => s + teamScore(tm), 0) });
+      let score = teams.reduce((s, tm) => s + teamScore(tm), 0);
+      for (let k = 0; k < NT / 2; k++) score += courtPen(teams, k);
+      cands.push({ teams, score });
     }
     // On affine les meilleures propositions par echanges, puis on garde la meilleure.
     cands.sort((a, b) => a.score - b.score);
@@ -921,7 +953,7 @@ const Engine = {
     const matchPen = (A, B) => {
       let s = 0;
       for (const x of A.members) for (const y of B.members) s += pc(H.opp, x.name, y.name) * W.oppHist + pc(H.oppR, x.name, y.name) * W.oppRecent;
-      return s + Math.abs(A.lv - B.lv) * W.level + Math.abs(A.sx - B.sx) * W.sex;
+      return s + compPen(A, B) + Math.abs(A.lv - B.lv) * W.level + Math.abs(A.sx - B.sx) * W.sex;
     };
     let bestM = null, bestMS = Infinity;
     const rec = (rest, acc, sc) => {
@@ -1799,7 +1831,7 @@ function renderSettings() {
         ${num('lv.Intermediaire', S.lvPts.Intermediaire, 0.5, 10, 'Points d’un Intermédiaire', '', 0.5)}
         ${num('lv.Debutant', S.lvPts.Debutant, 0.5, 10, 'Points d’un Débutant', '', 0.5)}
       </div>
-      <small class="muted">Le « Niveau » d'une équipe est la somme des points de ses joueurs ; l'appli fait des équipes au niveau le plus proche possible. Plus l'écart entre Expert et Débutant est grand, plus un expert compte lourd. Par défaut : 3, 2 et 1 (de 0,5 à 10, demi-points acceptés). Après un changement, clique « Refaire les équipes » (Tour en cours) ou « Refaire le planning des tours suivants » (ci-dessus) pour l'appliquer aux tours déjà prêts.</small>
+      <small class="muted">Règle n°1 : sur un même terrain, les deux équipes ont la même composition (autant d'experts et autant de débutants face à face). Ensuite, le « Niveau » d'une équipe (somme des points de ses joueurs) sert à équilibrer au plus près. Plus l'écart entre Expert et Débutant est grand, plus un expert compte lourd. Par défaut : 3, 2 et 1 (de 0,5 à 10, demi-points acceptés). Après un changement, clique « Refaire les équipes » (Tour en cours) ou « Refaire le planning des tours suivants » (ci-dessus) pour l'appliquer aux tours déjà prêts.</small>
       ${S.lvPts.Expert === 3 && S.lvPts.Intermediaire === 2 && S.lvPts.Debutant === 1 ? '' : '<div><button class="btn" data-action="defaultLv">Revenir à 3 / 2 / 1</button></div>'}
       <details class="adv" ${ui.advOpen ? 'open' : ''}><summary>Réglages avancés de l'équilibrage</summary>
         <p class="small muted" style="margin:10px 0 4px">Plus le curseur est à droite, plus l'appli tient compte de la règle. « Normal » = les réglages testés. La rotation et « au moins une fille par équipe » sont toujours appliquées.</p>

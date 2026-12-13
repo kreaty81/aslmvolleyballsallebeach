@@ -1,5 +1,5 @@
 // ASLM Beach : ouvrable sans internet (copie locale), toujours a jour quand il y a du reseau.
-const V = 'aslm-beach-7317956f';
+const V = 'aslm-beach-2ef24d7e';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('aslm-beach-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

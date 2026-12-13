@@ -830,18 +830,22 @@ const Engine = {
     // Meme composition face a face : il faut un nombre pair d'experts et de debutants sur le terrain.
     // Si ce n'est pas le cas, on echange un joueur retenu avec un joueur au repos du meme sexe,
     // seulement entre joueurs de priorite presque egale (la rotation reste juste).
-    for (let pass = 0; pass < 2; pass++) {
+    const gMin = S.girlPerTeam !== false && present.filter(a => a.sex === 'Fille').length >= NT ? NT : 0, gMax = this.maxGirls(Z) * NT;
+    for (let pass = 0; pass < 3; pass++) {
       const oE = sel.reduce((s, a) => s + a.ex, 0) % 2, oD = sel.reduce((s, a) => s + a.de, 0) % 2;
-      if (!oE && !oD) break;
+      const nG = sel.reduce((s, a) => s + a.sx, 0), oG = nG % 2;
+      if (!oE && !oD && !oG) break;
       let bestSw = null, bestC = Infinity;
       for (const x of sel) {
         if (isForced(x)) continue;
         for (const y of benchArr) {
-          if (y.sx !== x.sx || (isForced(y) && !isForced(x)) || x.debt - y.debt > 0.01) continue;
-          const fix = ((oE && (y.ex - x.ex) % 2) ? 1 : 0) + ((oD && (y.de - x.de) % 2) ? 1 : 0);
-          const harm = ((!oE && (y.ex - x.ex) % 2) ? 1 : 0) + ((!oD && (y.de - x.de) % 2) ? 1 : 0);
-          if (fix - harm <= 0) continue;
-          const cst = -(fix - harm) * 10 + Math.max(0, x.debt - y.debt) + (x.consec < y.consec ? 0.5 : 0);
+          if ((isForced(y) && !isForced(x)) || x.debt - y.debt > 0.01) continue;
+          const dG = y.sx - x.sx;
+          if (dG && (nG + dG < gMin || nG + dG > gMax)) continue;
+          const fE = (y.ex - x.ex) % 2, fD = (y.de - x.de) % 2;
+          const gain = (fE ? (oE ? 10 : -10) : 0) + (fD ? (oD ? 10 : -10) : 0) + (dG ? (oG ? 4 : -4) : 0);
+          if (gain <= 0) continue;
+          const cst = -gain + Math.max(0, x.debt - y.debt) + (x.consec < y.consec ? 0.5 : 0);
           if (cst < bestC) { bestC = cst; bestSw = [x, y]; }
         }
       }
@@ -864,7 +868,9 @@ const Engine = {
     // Volley : sur un meme terrain, les deux equipes ont la meme composition (autant d'experts, autant de debutants),
     // pour qu'un expert ait toujours un expert en face. Regle prioritaire sur tout le reste.
     const COMP = 20000;
-    const compPen = (A, B) => (Math.abs(A.ex - B.ex) + Math.abs(A.de - B.de)) * COMP;
+    // puis, autant que le nombre de filles le permet, autant de filles de chaque cote du filet
+    const COMPG = 8000;
+    const compPen = (A, B) => (Math.abs(A.ex - B.ex) + Math.abs(A.de - B.de)) * COMP + Math.abs(A.sx - B.sx) * COMPG;
     const courtPen = (teams, k) => compPen(teams[2 * k], teams[2 * k + 1]);
     const band = (v, tg) => v < Math.floor(tg) ? Math.floor(tg) - v : v > Math.ceil(tg) ? v - Math.ceil(tg) : 0;
 
@@ -1831,7 +1837,7 @@ function renderSettings() {
         ${num('lv.Intermediaire', S.lvPts.Intermediaire, 0.5, 10, 'Points d’un Intermédiaire', '', 0.5)}
         ${num('lv.Debutant', S.lvPts.Debutant, 0.5, 10, 'Points d’un Débutant', '', 0.5)}
       </div>
-      <small class="muted">Règle n°1 : sur un même terrain, les deux équipes ont la même composition (autant d'experts et autant de débutants face à face). Ensuite, le « Niveau » d'une équipe (somme des points de ses joueurs) sert à équilibrer au plus près. Plus l'écart entre Expert et Débutant est grand, plus un expert compte lourd. Par défaut : 3, 2 et 1 (de 0,5 à 10, demi-points acceptés). Après un changement, clique « Refaire les équipes » (Tour en cours) ou « Refaire le planning des tours suivants » (ci-dessus) pour l'appliquer aux tours déjà prêts.</small>
+      <small class="muted">Règle n°1 : sur un même terrain, les deux équipes ont la même composition (autant d'experts et autant de débutants face à face), et autant de filles quand leur nombre le permet. Ensuite, le « Niveau » d'une équipe (somme des points de ses joueurs) sert à équilibrer au plus près. Plus l'écart entre Expert et Débutant est grand, plus un expert compte lourd. Par défaut : 3, 2 et 1 (de 0,5 à 10, demi-points acceptés). Après un changement, clique « Refaire les équipes » (Tour en cours) ou « Refaire le planning des tours suivants » (ci-dessus) pour l'appliquer aux tours déjà prêts.</small>
       ${S.lvPts.Expert === 3 && S.lvPts.Intermediaire === 2 && S.lvPts.Debutant === 1 ? '' : '<div><button class="btn" data-action="defaultLv">Revenir à 3 / 2 / 1</button></div>'}
       <details class="adv" ${ui.advOpen ? 'open' : ''}><summary>Réglages avancés de l'équilibrage</summary>
         <p class="small muted" style="margin:10px 0 4px">Plus le curseur est à droite, plus l'appli tient compte de la règle. « Normal » = les réglages testés. La rotation et « au moins une fille par équipe » sont toujours appliquées.</p>
@@ -1898,7 +1904,11 @@ async function preparePlan(redoCurrent) {
   if (present < need) { toast(`Il faut au moins ${need} joueurs présents pour préparer les tours.`, true); return; }
   const done = lastTourNo(), c = state.current;
   const auto = redoCurrent === 'keep';
-  const keepCur = auto ? !!(c && !c.validated && c.tour > done) : (!redoCurrent && c && !c.validated && Object.keys(c.results).length > 0);
+  // Changement des presents : le tour affiche est garde, sauf s'il contient un joueur parti et qu'il n'a pas commence
+  // (aucun resultat saisi, chrono pas lance) : on le refait aussi, sans ce joueur.
+  const goneInCur = !!(c && !c.validated && c.teams.some(tm => tm.players.some(n => { const p = playerByName(n); return !p || !p.present; })));
+  const curStarted = !!(c && (Object.keys(c.results || {}).length || timerInfo().mode !== 'idle'));
+  const keepCur = auto ? !!(c && !c.validated && c.tour > done && !(goneInCur && !curStarted)) : (!redoCurrent && c && !c.validated && Object.keys(c.results).length > 0);
   const first = done + 1 + (keepCur ? 1 : 0);
   if (first > info.rounds && !keepCur) { toast(`Les ${info.rounds} tours prévus sont déjà joués. Allonge la durée du tournoi dans Réglages.`, true); return; }
   planBusy = true;

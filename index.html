@@ -612,6 +612,10 @@ const LEVELS = ['Debutant', 'Intermediaire', 'Expert'];
 const LEVEL_LABEL = { Debutant: 'Débutant', Intermediaire: 'Intermédiaire', Expert: 'Expert' };
 const LEVEL_SHORT = { Debutant: 'D', Intermediaire: 'I', Expert: 'E' };
 const LEVEL_VAL = { Debutant: 1, Intermediaire: 2, Expert: 3 };
+// Points de chaque niveau pour equilibrer les equipes (modifiables dans Reglages)
+function lvVal(level, S) { const L = ((S || (typeof state !== 'undefined' && state.settings)) || {}).lvPts || {}; const v = Number(L[level]); return Number.isFinite(v) && v > 0 ? v : (LEVEL_VAL[level] || 1); }
+const fmtLv = v => String(Math.round(v * 10) / 10).replace('.', ',');
+function teamLv(x) { const ps = (x.players || []).map(playerByName); return ps.every(Boolean) ? fmtLv(ps.reduce((s, p) => s + lvVal(p.level), 0)) : fmtLv(x.level); }
 const SEXES = ['Fille', 'Garcon'];
 const SEX_LABEL = { Fille: 'Fille', Garcon: 'Garçon' };
 // Equipe du club de chaque joueur (liste des cotisations 2026-2027 : Honneur 1/2 = ASLM 1/2, Equipe 3 = ASLM 3).
@@ -650,6 +654,7 @@ function defaultState() {
       terrains: 4,
       teamSize: 4,
       pts: { Victoire: 3, Nul: 2, Defaite: 1 },
+      lvPts: { Expert: 3, Intermediaire: 2, Debutant: 1 },
       criterion: 'Moyenne',
       iterations: 180,
       girlPerTeam: true,
@@ -681,7 +686,7 @@ function migrate(s) {
   return {
     ...d, ...st,
     version: d.version,
-    settings: { ...d.settings, ...set2, pts: { ...d.settings.pts, ...(set.pts || {}) }, w },
+    settings: { ...d.settings, ...set2, pts: { ...d.settings.pts, ...(set.pts || {}) }, lvPts: { ...d.settings.lvPts, ...(set.lvPts || {}) }, w },
     players: Array.isArray(st.players) ? fillTeams(st.players) : [],
     history: Array.isArray(st.history) ? st.history : [],
     current: st.current || null,
@@ -786,7 +791,7 @@ const Engine = {
     const act = present.map(p => {
       const pl = H.playedLast.has(p.name), pp = H.playedPrev.has(p.name);
       const m = st.get(p.name).m, b = H.bench.get(p.name) || 0;
-      return { name: p.name, lv: LEVEL_VAL[p.level] || 1, sx: p.sex === 'Fille' ? 1 : 0, m, b, debt: b - rate * (m + b), rk: rng(), consec: pl && pp ? 2 : (pl ? 1 : 0), pl };
+      return { name: p.name, lv: lvVal(p.level, S), sx: p.sex === 'Fille' ? 1 : 0, m, b, debt: b - rate * (m + b), rk: rng(), consec: pl && pp ? 2 : (pl ? 1 : 0), pl };
     });
     // Personne ne se repose deux tours de suite : ceux qui etaient au repos (ou pas encore la) jouent en priorite,
     // puis ceux qui se sont le plus reposes par rapport a leur part.
@@ -1305,7 +1310,7 @@ function courtCard(c, t, big) {
       <b>–</b>
       <input type="number" inputmode="numeric" min="0" max="99" data-score="${t}" data-side="1" value="${sc && Number.isFinite(sc[1]) ? sc[1] : ''}" ${dis} aria-label="Score équipe ${esc(B.code)}" placeholder="${esc(B.code)}">
       ${state.settings.criterion === 'Ecart' ? '' : '<small class="muted">facultatif</small>'}</div>`;
-  const meta = x => big ? '' : `<div class="team meta" style="padding-top:0">Niveau ${x.level} · ${x.girls} fille${x.girls > 1 ? 's' : ''}</div>`;
+  const meta = x => big ? '' : `<div class="team meta" style="padding-top:0">Niveau ${teamLv(x)} · ${x.girls} fille${x.girls > 1 ? 's' : ''}</div>`;
   return `
   <article class="court${!c.validated && !big ? (r ? ' played' : ' live') : ''}">
     <header><span>Terrain ${t}</span>${big ? '' : `<small>Équipes ${esc(A.code)} et ${esc(B.code)}</small>`}</header>
@@ -1727,8 +1732,8 @@ function sliderIndex(sl, v) {
 }
 function renderSettings() {
   const S = state.settings;
-  const num = (path, val, min, max, label, help) => `<div class="field"><label for="s-${path}">${label}</label>
-    <input type="number" id="s-${path}" data-setting="${path}" value="${val}" min="${min}" max="${max}">${help ? `<small>${help}</small>` : ''}</div>`;
+  const num = (path, val, min, max, label, help, step) => `<div class="field"><label for="s-${path}">${label}</label>
+    <input type="number" id="s-${path}" data-setting="${path}" value="${val}" min="${min}" max="${max}"${step ? ` step="${step}"` : ''}>${help ? `<small>${help}</small>` : ''}</div>`;
   return `<div class="stack">
     <div class="card stack"><h2>Club</h2>
       <div class="form-grid">
@@ -1788,6 +1793,14 @@ function renderSettings() {
         ${num('pts.Nul', S.pts.Nul, 0, 20, 'Points pour un nul', '')}
         ${num('pts.Defaite', S.pts.Defaite, 0, 20, 'Points pour une défaite', '')}
       </div>
+      <h3 style="margin:6px 0 0">Points par niveau (équilibre des équipes)</h3>
+      <div class="form-grid">
+        ${num('lv.Expert', S.lvPts.Expert, 0.5, 10, 'Points d’un Expert', '', 0.5)}
+        ${num('lv.Intermediaire', S.lvPts.Intermediaire, 0.5, 10, 'Points d’un Intermédiaire', '', 0.5)}
+        ${num('lv.Debutant', S.lvPts.Debutant, 0.5, 10, 'Points d’un Débutant', '', 0.5)}
+      </div>
+      <small class="muted">Le « Niveau » d'une équipe est la somme des points de ses joueurs ; l'appli fait des équipes au niveau le plus proche possible. Plus l'écart entre Expert et Débutant est grand, plus un expert compte lourd. Par défaut : 3, 2 et 1 (de 0,5 à 10, demi-points acceptés). Après un changement, clique « Refaire les équipes » (Tour en cours) ou « Refaire le planning des tours suivants » (ci-dessus) pour l'appliquer aux tours déjà prêts.</small>
+      ${S.lvPts.Expert === 3 && S.lvPts.Intermediaire === 2 && S.lvPts.Debutant === 1 ? '' : '<div><button class="btn" data-action="defaultLv">Revenir à 3 / 2 / 1</button></div>'}
       <details class="adv" ${ui.advOpen ? 'open' : ''}><summary>Réglages avancés de l'équilibrage</summary>
         <p class="small muted" style="margin:10px 0 4px">Plus le curseur est à droite, plus l'appli tient compte de la règle. « Normal » = les réglages testés. La rotation et « au moins une fille par équipe » sont toujours appliquées.</p>
         <div class="sliders">${SLIDERS.map(sl => {
@@ -1893,7 +1906,7 @@ function printCourts(which) {
   const logo = esc(currentLogoSrc());
   // meme design que les cartes de terrain de Tour en cours
   const teamBlock = x => `<div class="pr-team"><div class="pr-letter">${esc(x.code)}</div><ul>${x.players.map(playerTag).join('')}</ul></div>
-    <div class="pr-meta">Niveau ${x.level} · ${x.girls} fille${x.girls > 1 ? 's' : ''}</div>`;
+    <div class="pr-meta">Niveau ${teamLv(x)} · ${x.girls} fille${x.girls > 1 ? 's' : ''}</div>`;
   const pages = [];
   for (let tr = 1; tr <= nT; tr++) {
     const cards = rounds.map(rd => {
@@ -2337,6 +2350,7 @@ function setSetting(path, raw) {
   else if (path === 'matchMin') S.matchMin = clamp(Math.round(v), 1, 30);
   else if (path === 'pauseMin') S.pauseMin = clamp(Math.round(v), 0, 15);
   else if (path.startsWith('pts.')) S.pts[path.slice(4)] = clamp(v, 0, 20);
+  else if (path.startsWith('lv.')) S.lvPts[path.slice(3)] = clamp(Math.round(v * 2) / 2, 0.5, 10);
   else if (path.startsWith('w.')) S.w[path.slice(2)] = clamp(v, 0, 1000);
   else if (path.startsWith('sl.')) {
     const sl = SLIDERS.find(x => x.key === path.slice(3)); if (!sl) return;
@@ -2394,6 +2408,7 @@ $('#main').addEventListener('click', e => {
     case 'validate': validateRound(); break;
     case 'fxPause': ui.fxPaused = !ui.fxPaused; render(); break;
     case 'timerToggle': timerToggle(); break;
+    case 'defaultLv': commit(() => { state.settings.lvPts = { ...defaultState().settings.lvPts }; }); toast('Points par niveau remis à 3 / 2 / 1'); break;
     case 'timerReset': timerReset(); break;
     case 'podium': ui.podium = true; ui.playerCard = null; render(); break;
     case 'playerCard': ui.playerCard = b.dataset.v; ui.podium = false; render(); break;

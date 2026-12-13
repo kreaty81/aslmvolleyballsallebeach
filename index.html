@@ -343,9 +343,6 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .pc-court > .pc-team:last-child{padding-bottom:9px}
 .pc-bench{font-size:12px;margin-top:8px}
 .plan-card{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.poll-card textarea{min-height:90px}
-.poll-card details summary{cursor:pointer;font-weight:700;margin:6px 0}
-.poll-report{display:flex;flex-direction:column;gap:6px}
 .plan-card h3{margin:0}
 .pl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;margin-top:12px}
 .pl-tour{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;break-inside:avoid}
@@ -763,8 +760,6 @@ const FALLBACK_LOGO = 'data:image/svg+xml,' + encodeURIComponent(
   "<circle cx='72' cy='16' r='9' fill='#0B4AA8'/>" +
   "<text x='50' y='95' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='23' text-anchor='middle' fill='#0B4AA8'>ASLM</text></svg>");
 
-// Tableau des reponses du sondage de l'ASLM (Google Sheets, partage en lecture)
-const DEFAULT_POLL_URL = 'https://docs.google.com/spreadsheets/d/1pNRccgEHxZxFl-WyP9ykt5X-SqvGY9bbd97ep-X7DXA/edit?gid=1963481863#gid=1963481863';
 function defaultState() {
   return {
     version: 2,
@@ -785,8 +780,7 @@ function defaultState() {
     players: [],
     history: [],
     current: null,
-    plan: null,
-    poll: { url: DEFAULT_POLL_URL, noAnswer: 'absent' }
+    plan: null
   };
 }
 
@@ -812,7 +806,7 @@ function migrate(s) {
     history: Array.isArray(st.history) ? st.history : [],
     current: st.current || null,
     plan: st.plan && Array.isArray(st.plan.rounds) ? st.plan : null,
-    poll: (() => { const pl = { ...d.poll, ...(st.poll || {}) }; if (!pl.url) pl.url = DEFAULT_POLL_URL; return pl; })()
+    poll: undefined // sondage retire le 13/12/2026 : l'ancien lien n'est plus garde
   };
 }
 
@@ -1595,7 +1589,6 @@ function renderPlayers() {
       </form>
     </div>
     ${importBox}
-    ${pollBox()}
     <div class="card stack">
       <div class="row between">
         <div class="row">
@@ -1610,7 +1603,6 @@ function renderPlayers() {
           <button class="btn" data-action="allPresent">Tous présents</button>
           <button class="btn" data-action="allAbsent">Tous absents</button>
           <button class="btn" data-action="toggleImport">Importer</button>
-          <button class="btn" data-action="togglePoll">📋 Sondage</button>
           <button class="btn accent" data-action="exportBackup" title="Enregistre la liste (noms, sexes, niveaux) dans un fichier, dans Téléchargements">💾 Sauvegarder la liste</button>
           ${state.players.length ? '' : '<button class="btn" data-action="example">32 joueurs d’exemple</button>'}
         </div>
@@ -2288,186 +2280,6 @@ function doImport(replace) {
   toast(`${added} joueur${added > 1 ? 's' : ''} ajouté${added > 1 ? 's' : ''}${skipped ? `, ${skipped} déjà présent${skipped > 1 ? 's' : ''}` : ''}.`);
 }
 
-/* ---------- Sondage de presence (Google Form -> Google Sheets) ---------- */
-function pollBox() {
-  const P = state.poll, r = ui.pollReport;
-  if (!ui.showPoll && !r) return '';
-  const names = a => a.length ? a.map(n => `<span class="chip">${esc(n)}</span>`).join('') : '<span class="muted small">Personne</span>';
-  const report = r ? `<div class="poll-report">
-      <div class="banner ok">Sondage lu ${r.when} : <b>${r.yes.length}</b> viennent, <b>${r.no.length}</b> ne viennent pas, <b>${r.none.length}</b> sans réponse${P.noAnswer === 'absent' ? ' (mis absents)' : ' (pas changés)'}.</div>
-      <details><summary>Viennent (${r.yes.length})</summary><div class="chips">${names(r.yes)}</div></details>
-      <details><summary>Ne viennent pas (${r.no.length})</summary><div class="chips">${names(r.no)}</div></details>
-      <details><summary>Sans réponse (${r.none.length})</summary><div class="chips">${names(r.none)}</div></details>
-      ${r.changes && r.changes.length ? `<div class="banner info"><b>Corrigé par les joueurs (${r.changes.length})</b> : ${r.changes.map(esc).join(' · ')}<br><span class="small">Pas d’accord ? Change-le dans la liste ci-dessous.</span></div>` : ''}
-      ${r.added && r.added.length ? `<div class="banner ok"><b>Nouveaux joueurs ajoutés à la liste (${r.added.length})</b> : ${r.added.map(esc).join(' · ')}<br><span class="small">Ils sont enregistrés. Vérifie leur niveau dans la liste ci-dessous.</span></div>` : ''}
-      ${r.pending && r.pending.length ? `<div class="warn"><b>Nouveaux joueurs sans sexe indiqué (${r.pending.length})</b> : choisis pour les ajouter.<div class="stack" style="margin-top:6px">${r.pending.map((n, k) => `<div class="row"><b>${esc(n.name)}</b> <span class="small muted">${n.present === false ? 'ne vient pas' : n.present ? 'vient' : ''}</span><button class="btn" data-action="pollAddNew" data-i="${k}" data-sex="Fille">+ Fille</button><button class="btn" data-action="pollAddNew" data-i="${k}" data-sex="Garcon">+ Garçon</button></div>`).join('')}</div></div>` : ''}
-      ${r.unknown.length ? `<div class="warn">Noms du sondage qui ne sont pas dans la liste des joueurs (${r.unknown.length}) : ${r.unknown.map(esc).join(', ')}. Ajoute-les ou corrige le nom, puis relance la mise à jour.</div>` : ''}
-    </div>` : '';
-  return `<div class="card stack poll-card">
-    <div class="row between"><h3>📋 Sondage de présence</h3><button class="btn" data-action="togglePoll">Fermer</button></div>
-    <div class="field"><label for="pollUrl">Lien du tableau des réponses (Google Sheets)</label>
-      <input type="text" id="pollUrl" data-poll="url" value="${esc(P.url)}" placeholder="https://docs.google.com/spreadsheets/d/…">
-      <small>Le tableau doit être partagé : « Tous les utilisateurs disposant du lien » · Lecteur. Le lien est gardé pour la prochaine fois.</small></div>
-    <div class="row">
-      <button class="btn primary" data-action="pollFetch" ${ui.pollBusy ? 'disabled' : ''}>🔄 ${ui.pollBusy ? 'Lecture du sondage…' : 'Mettre à jour les présents depuis le sondage'}</button>
-      <label class="small">Sans réponse :
-        <select data-poll="noAnswer"><option value="absent" ${P.noAnswer === 'absent' ? 'selected' : ''}>mettre absent</option><option value="keep" ${P.noAnswer === 'keep' ? 'selected' : ''}>ne pas changer</option></select></label>
-    </div>
-    <details><summary class="small muted">Pas d’internet ou le lien ne marche pas ? Colle les réponses à la main</summary>
-      <p class="small muted" style="margin:6px 0">Dans le tableau Google Sheets : Ctrl+A puis Ctrl+C, et colle ici.</p>
-      <textarea id="pollText" placeholder="Horodateur&#9;Ton nom&#9;Tu viens jeudi ?"></textarea>
-      <div class="row" style="margin-top:6px"><button class="btn" data-action="pollPaste">Appliquer le texte collé</button></div></details>
-    ${report}
-  </div>`;
-}
-const nameKey = s => deaccent(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
-// Choix du formulaire « Je ne suis pas dans la liste » (le joueur ecrit alors son nom dans une autre question)
-const isNotListed = s => /pas dans la liste/.test(deaccent(s));
-// "DUPONT Jean" / "dupont jean" / "Jean DUPONT" -> "Jean DUPONT" (meme ecriture que la liste du club)
-function formatNewName(raw) {
-  const toks = normName(raw).replace(/[,;]/g, ' ').split(/\s+/).filter(Boolean);
-  if (!toks.length) return '';
-  const cap = w => w.split('-').map(x => x ? x.charAt(0).toLocaleUpperCase('fr') + x.slice(1).toLocaleLowerCase('fr') : x).join('-');
-  const isUp = w => /\p{Lu}/u.test(w) && w === w.toLocaleUpperCase('fr') && w.replace(/[^\p{L}]/gu, '').length > 1;
-  const up = toks.filter(isUp), low = toks.filter(w => !isUp(w));
-  let nom, pre;
-  if (up.length && low.length) { nom = up; pre = low; }
-  else if (toks.length === 1) return cap(toks[0]);
-  else { nom = [toks[0]]; pre = toks.slice(1); }   // la question demande « NOM puis prénom »
-  return `${pre.map(cap).join(' ')} ${nom.map(w => w.toLocaleUpperCase('fr')).join(' ')}`.trim();
-}
-function pollAnswer(v) {
-  const a = deaccent(v);
-  if (!a) return null;
-  if (/\b(ne|pas|non|no|absent|absente|indisponible)\b/.test(a)) return false;
-  if (/\b(viens|oui|yes|present|presente|ok|partant|partante|la)\b/.test(a)) return true;
-  return null;
-}
-// rows : tableau de lignes (tableaux de textes), 1re ligne = en-tetes. La derniere reponse d'une personne compte.
-function applyPoll(rows) {
-  if (!rows || rows.length < 2) { toast('Le sondage ne contient encore aucune réponse.', true); return; }
-  const byKey = new Map(state.players.map(p => [nameKey(p.name), p]));
-  const body = rows.slice(1), nc = Math.max(...rows.map(r => r.length));
-  let nameCol = -1, ansCol = -1, bestN = 0, bestA = 0;
-  for (let j = 0; j < nc; j++) {
-    const n = body.filter(r => byKey.has(nameKey(r[j])) || isNotListed(r[j])).length;
-    if (n > bestN) { bestN = n; nameCol = j; }
-  }
-  for (let j = 0; j < nc; j++) {
-    if (j === nameCol) continue;
-    const a = body.filter(r => pollAnswer(r[j]) !== null).length;
-    if (a > bestA) { bestA = a; ansCol = j; }
-  }
-  const head = rows[0].map(deaccent);
-  const newCol = head.findIndex((h, j) => j !== nameCol && j !== ansCol && /pas dans la liste|nouveau joueur|ecris ton nom/.test(h) && !/niveau|sexe|genre/.test(h));
-  const valCol = (re, hre) => {
-    let col = head.findIndex((h, j) => j !== nameCol && j !== ansCol && hre.test(h));
-    if (col >= 0) return col;
-    let best = 0;
-    for (let j = 0; j < nc; j++) {
-      if (j === nameCol || j === ansCol) continue;
-      const n = body.filter(r => re.test(deaccent(r[j]))).length;
-      if (n > best) { best = n; col = j; }
-    }
-    return col;
-  };
-  const lvCol = valCol(/^(debutant|intermediaire|expert)$/, /niveau/);
-  // (newCol est exclu des recherches de niveau / sexe)
-  const sxCol = valCol(/^(fille|garcon)$/, /sexe|genre/);
-  if (nameCol < 0) { toast('Aucun nom du sondage ne correspond à la liste des joueurs.', true); return; }
-  if (ansCol < 0) { toast('Je ne trouve pas la colonne « Je viens / Je ne viens pas » dans le sondage.', true); return; }
-  const ans = new Map(), unknown = new Set(), lvAns = new Map(), sxAns = new Map();
-  const fresh = new Map();   // nouveaux joueurs (pas dans la liste) : cle -> { name, level, sex, present }
-  for (const r of body) {
-    let raw = normName(r[nameCol]); if (!raw) continue;
-    const a = pollAnswer(r[ansCol]);
-    if (isNotListed(raw)) {
-      const nn = formatNewName(newCol >= 0 ? r[newCol] : '');
-      if (!nn) continue;
-      if (byKey.has(nameKey(nn))) raw = nn;   // deja dans la liste du logiciel : on le traite comme les autres
-      else {
-        const k = nameKey(nn), f = fresh.get(k) || { name: nn, level: '', sex: '', present: null };
-        if (a !== null) f.present = a;
-        const lv = lvCol >= 0 ? deaccent(r[lvCol]) : '', sx = sxCol >= 0 ? deaccent(r[sxCol]) : '';
-        if (/^(debutant|intermediaire|expert)$/.test(lv)) f.level = normLevel(lv);
-        if (/^(fille|garcon)$/.test(sx)) f.sex = normSex(sx);
-        fresh.set(k, f);
-        continue;
-      }
-    }
-    const p = byKey.get(nameKey(raw));
-    if (!p) { unknown.add(raw); continue; }
-    if (a !== null) ans.set(p, a);
-    // niveau / sexe : seulement si la personne a repondu (vide = on ne change rien)
-    const lv = lvCol >= 0 ? deaccent(r[lvCol]) : '';
-    if (/^(debutant|intermediaire|expert)$/.test(lv)) lvAns.set(p, normLevel(lv));
-    const sx = sxCol >= 0 ? deaccent(r[sxCol]) : '';
-    if (/^(fille|garcon)$/.test(sx)) sxAns.set(p, normSex(sx));
-  }
-  const yes = [], no = [], none = [], changes = [], added = [], pending = [];
-  commit(() => {
-    for (const f of fresh.values()) {
-      if (!f.sex) { pending.push({ name: f.name, level: f.level || 'Intermediaire', present: f.present }); continue; }
-      const np = { name: f.name, level: f.level || 'Intermediaire', sex: f.sex, present: f.present !== false };
-      state.players.push(np); ans.set(np, np.present); added.push(f.name);
-    }
-    for (const p of state.players) {
-      if (lvAns.has(p) && lvAns.get(p) !== p.level) { changes.push(`${p.name} : niveau ${LEVEL_LABEL[p.level]} → ${LEVEL_LABEL[lvAns.get(p)]}`); p.level = lvAns.get(p); }
-      if (sxAns.has(p) && sxAns.get(p) !== p.sex) { changes.push(`${p.name} : ${SEX_LABEL[p.sex]} → ${SEX_LABEL[sxAns.get(p)]}`); p.sex = sxAns.get(p); }
-      if (ans.has(p)) { p.present = ans.get(p); (p.present ? yes : no).push(p.name); }
-      else { none.push(p.name); if (state.poll.noAnswer === 'absent') p.present = false; }
-    }
-    const d = new Date();
-    ui.pollReport = { yes, no, none, changes, added, pending, unknown: [...unknown], when: `le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` };
-    ui.showPoll = true;
-  });
-  toast(`Présents mis à jour : ${yes.length} viennent, ${no.length} ne viennent pas, ${none.length} sans réponse${changes.length ? ` · ${changes.length} niveau${changes.length > 1 ? 'x' : ''}/sexe corrigé${changes.length > 1 ? 's' : ''}` : ''}${added.length ? ` · ${added.length} nouveau${added.length > 1 ? 'x' : ''} joueur${added.length > 1 ? 's' : ''} ajouté${added.length > 1 ? 's' : ''}` : ''}${pending.length ? ` · ${pending.length} à compléter (sexe)` : ''}.`);
-}
-function pollAddNew(k, sex) {
-  const r = ui.pollReport; if (!r || !r.pending || !r.pending[k]) return;
-  const f = r.pending[k];
-  if (nameTaken(f.name)) { r.pending.splice(k, 1); render(); toast(`« ${f.name} » est déjà dans la liste.`); return; }
-  commit(() => {
-    state.players.push({ name: f.name, level: f.level || 'Intermediaire', sex, present: f.present !== false });
-    r.pending.splice(k, 1); (r.added = r.added || []).push(f.name);
-    if (f.present === false) r.no.push(f.name); else r.yes.push(f.name);
-  });
-  toast(`${f.name} ajouté${sex === 'Fille' ? 'e' : ''} à la liste et enregistré${sex === 'Fille' ? 'e' : ''}.`);
-}
-function pollFetch() {
-  const url = String(state.poll.url || '').trim();
-  if (/\/spreadsheets\/d\/e\//.test(url)) { toast('Ce lien est un lien « Publier sur le Web ». Utilise plutôt le lien du bouton Partager du tableau.', true); return; }
-  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/);
-  if (!m) { toast('Colle d’abord le lien du tableau Google Sheets des réponses.', true); ui.showPoll = true; render(); return; }
-  const gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
-  const cb = '__aslmPoll' + Date.now();
-  let done = false;
-  const s = document.createElement('script');
-  const finish = (ok, msg) => {
-    if (done) return; done = true;
-    delete window[cb]; s.remove(); ui.pollBusy = false;
-    render();
-    if (!ok) toast(msg, true);
-  };
-  window[cb] = d => {
-    if (!d || d.status !== 'ok' || !d.table) { finish(false, 'Google n’a pas renvoyé les réponses. Vérifie que le tableau est partagé « Tous les utilisateurs disposant du lien ».'); return; }
-    const cell = x => x == null ? '' : String(x.f != null ? x.f : x.v != null ? x.v : '');
-    const rows = [d.table.cols.map(c => c.label || '')].concat(d.table.rows.map(r => (r.c || []).map(cell)));
-    finish(true); applyPoll(rows);
-  };
-  s.src = `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=responseHandler:${cb}&headers=1${gid ? '&gid=' + gid : ''}&t=${Date.now()}`;
-  s.onerror = () => finish(false, 'Impossible de lire le sondage : vérifie la connexion internet et que le tableau est partagé « Tous les utilisateurs disposant du lien ».');
-  setTimeout(() => finish(false, 'Le sondage ne répond pas. Vérifie internet et le partage du tableau, ou colle les réponses à la main.'), 20000);
-  ui.pollBusy = true; render();
-  document.head.appendChild(s);
-}
-function pollPaste() {
-  const text = (($('#pollText') || {}).value || '').trim();
-  if (!text) { toast('Colle d’abord les réponses du tableau.', true); return; }
-  const rows = text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(l.includes('\t') ? '\t' : ';').map(x => x.trim()));
-  applyPoll(rows);
-}
-
 function csv(rows) { return '﻿' + rows.map(r => r.map(v => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n'); }
 function resultsMessage() {
   const tours = lastTourNo();
@@ -2618,10 +2430,6 @@ $('#main').addEventListener('click', e => {
     }
     case 'allPresent': commit(() => state.players.forEach(p => { p.present = true; })); break;
     case 'allAbsent': if (confirm('Marquer tous les joueurs absents ?')) commit(() => state.players.forEach(p => { p.present = false; })); break;
-    case 'togglePoll': ui.showPoll = !(ui.showPoll || ui.pollReport); if (!ui.showPoll) ui.pollReport = null; render(); if (ui.showPoll && !state.poll.url) { const u = $('#pollUrl'); if (u) u.focus(); } break;
-    case 'pollFetch': pollFetch(); break;
-    case 'pollPaste': pollPaste(); break;
-    case 'pollAddNew': pollAddNew(i, b.dataset.sex === 'Fille' ? 'Fille' : 'Garcon'); break;
     case 'toggleImport': ui.showImport = !ui.showImport; render(); if (ui.showImport) { const t = $('#importText'); if (t) t.focus(); } break;
     case 'importAdd': doImport(false); break;
     case 'importReplace': doImport(true); break;
@@ -2653,7 +2461,7 @@ $('#main').addEventListener('click', e => {
     case 'wipeAll':
       if (confirm('Tout effacer : tours, résultats et réglages ?\nLa liste des joueurs (noms, sexes, niveaux) est conservée.\n\nConseil : clique d’abord sur 💾 Sauvegarder.')) {
         commit(() => {
-          const keep = { players: state.players.map(p => ({ ...p, present: true })), roster: state.roster, rosterSteps: state.rosterSteps, poll: state.poll };
+          const keep = { players: state.players.map(p => ({ ...p, present: true })), roster: state.roster, rosterSteps: state.rosterSteps };
           state = Object.assign(defaultState(), keep);
         });
         toast('Tout a été effacé, sauf les joueurs');
@@ -2692,7 +2500,6 @@ $('#main').addEventListener('change', e => {
     if (side === 0 && nx && !nx.value) nx.focus();
     return;
   }
-  if (el.dataset.poll) { state.poll[el.dataset.poll] = el.value.trim(); save(); if (el.dataset.poll === 'noAnswer') render(); return; }
   if (el.dataset.setting) { commit(() => setSetting(el.dataset.setting, el.value)); }
 });
 

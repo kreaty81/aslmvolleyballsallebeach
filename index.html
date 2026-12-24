@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.6';
+var APP_VERSION = '6.0';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -474,6 +474,33 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
    Tout vaut 0 sur PC. Minimum de 20px sur un iPhone quand l'appli est ouverte par son icone. */
 :root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 @supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--sb:max(20px,env(safe-area-inset-bottom,0px))}}}
+/* Page des joueurs : QR code */
+.qr{display:block;width:100%;height:auto;border-radius:8px}
+.pg-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pg-qr{width:150px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;flex:none}
+.pg-link{overflow-wrap:anywhere;font-size:13px;color:var(--blue)}
+.pg-box{width:auto;max-width:100%;text-align:center}
+.pg-box h2{font-size:clamp(18px,2.6vh,30px);text-align:left}
+.pg-big{width:min(68vh,78vw);margin:12px auto}
+.pg-side{display:flex;flex-direction:column;align-items:center;gap:.6vh;cursor:pointer;font:inherit;text-align:center;background:#fff;color:#0B2A66}
+.pg-side .qr{width:min(100%,24vh)}
+.pg-turn{display:grid;flex:none}
+.pg-turn>*{grid-area:1/1;min-width:0}
+.pg-turn>.pg-side,.pg-turn.qr-on>div,.pg-turn.solo>div{visibility:hidden}
+.pg-turn.qr-on>.pg-side,.pg-turn.solo>.pg-side{visibility:visible}
+.pg-turn>.pg-side{justify-content:center}
+.pg-side span{font-size:1.9vh;font-weight:800;line-height:1.15}
+@media (max-width:700px),(max-height:500px){.fx-side .pg-side{display:none}.fx-side .pg-turn>div{visibility:visible!important}}
+/* Remplacer un joueur : prenoms cliquables sur le tour en cours */
+.team.big li.sw{cursor:pointer;border-radius:8px}
+.team.big li.sw .nm{text-decoration:underline dotted 2px;text-decoration-color:var(--muted);text-underline-offset:4px}
+.team.big li.sw:hover,.team.big li.sw:focus-visible{background:var(--yellow-soft);outline:none}
+.sw-box{width:min(560px,100%)}
+.sw-gone{display:flex;gap:10px;align-items:flex-start;background:var(--yellow-soft);border-radius:12px;padding:12px;cursor:pointer}
+.sw-gone input{width:22px;height:22px;flex:none;margin:2px 0 0}
+.sw-list{display:flex;flex-direction:column;gap:7px}
+#main .sw-row{justify-content:flex-start;text-align:left;width:100%;padding:11px 12px;flex-wrap:wrap}
+.sw-row small{margin-left:auto;color:var(--muted);font-weight:500}
 /* Icones des onglets : seulement sur telephone et tablette */
 nav button .ni{display:none}
 /* Telephone et tablette : petit en-tete en haut, onglets en bas sous le pouce,
@@ -1501,6 +1528,7 @@ function shortName(name) {
     const pool = new Set(state.players.filter(p => p.present).map(p => p.name));
     const c = state.current;
     if (c) { c.teams.forEach(x => x.players.forEach(n => pool.add(n))); c.bench.forEach(n => pool.add(n)); }
+    for (const r of state.history) r.players.forEach(n => pool.add(n));
     const g = new Map();
     for (const n of pool) { const k = firstOf(n).toLowerCase(); if (!g.has(k)) g.set(k, []); g.get(k).push(n); }
     for (const ns of g.values()) {
@@ -1537,7 +1565,8 @@ function sexTag(name) {
   const p = playerByName(name);
   return p ? (p.sex === 'Fille' ? '<span class="sx f" title="Fille">F</span>' : '<span class="sx g" title="Garçon">G</span>') : '';
 }
-function playerTag(name, short) {
+function playerTag(name, short, swap) {
+  if (swap) return `<li class="sw" data-action="swapAsk" data-v="${esc(name)}" role="button" tabindex="0" title="Remplacer ${esc(name)}">${sexTag(name)}<span class="nm">${esc(shortName(name))}</span></li>`;
   if (short === true) return `<li>${sexTag(name)}<span class="nm" title="${esc(name)}">${esc(shortName(name))}</span></li>`;
   const p = playerByName(name);
   const sx = sexTag(name);
@@ -1572,7 +1601,7 @@ function renderHeader() {
 function courtCard(c, t, big) {
   const [A, B] = c.teams.filter(x => x.terrain === t);
   const r = c.results[t], sc = (c.scores || {})[t];
-  const dis = c.validated || big ? 'disabled' : '';
+  const dis = c.validated || big ? 'disabled' : '', swap = !c.validated && !big;
   const seg = big ? '' : `
     <div class="res3${r ? ' done' : ''}" role="group" aria-label="Résultat du terrain ${t}">
       <button data-action="res" data-t="${t}" data-r="A" class="ra${r === 'A' ? ' on' : ''}" ${dis}><b>${esc(A.code)}</b>gagne</button>
@@ -1588,9 +1617,9 @@ function courtCard(c, t, big) {
   return `
   <article class="court${!c.validated && !big ? (r ? ' played' : ' live') : ''}">
     <header><span>Terrain ${t}</span>${big ? '' : `<small>Équipes ${esc(A.code)} et ${esc(B.code)}</small>`}</header>
-    <div class="team big"><div class="code">${esc(A.code)}</div><ul>${A.players.map(n => playerTag(n, true)).join('')}</ul></div>${meta(A)}
+    <div class="team big"><div class="code">${esc(A.code)}</div><ul>${A.players.map(n => playerTag(n, true, swap)).join('')}</ul></div>${meta(A)}
     <div class="vs">contre</div>
-    <div class="team big t2"><div class="code">${esc(B.code)}</div><ul>${B.players.map(n => playerTag(n, true)).join('')}</ul></div>${meta(B)}
+    <div class="team big t2"><div class="code">${esc(B.code)}</div><ul>${B.players.map(n => playerTag(n, true, swap)).join('')}</ul></div>${meta(B)}
     ${seg}
   </article>`;
 }
@@ -1621,7 +1650,7 @@ function renderTour() {
   } else {
     const banner = c.validated
       ? `<div class="banner ok">Tour ${c.tour} validé et enregistré. Le classement est à jour.</div>`
-      : `<div class="banner info">Tour ${c.tour}${state.plan ? ` · ${hhmm(tourStart(c.tour))}` : ''} : choisis le résultat de chaque terrain, puis valide le tour.</div>`;
+      : `<div class="banner info">Tour ${c.tour}${state.plan ? ` · ${hhmm(tourStart(c.tour))}` : ''} : choisis le résultat de chaque terrain, puis valide le tour. <b>Un départ ou un blessé ?</b> Touche son prénom pour le remplacer.</div>`;
     const courts = [];
     for (let t = 1; t <= c.teams.length / 2; t++) courts.push(courtCard(c, t, false));
     body = `${banner}<div class="courts" style="--n:${roundLen([c])}">${courts.join('')}</div>
@@ -1638,7 +1667,7 @@ function renderTour() {
         <div class="stat"><b>${lastTourNo()}</b><span>tour${lastTourNo() > 1 ? 's' : ''} joué${lastTourNo() > 1 ? 's' : ''}</span></div>
       </div>
       ${c && !c.validated ? timerHTML('tc') : ''}
-      <div class="row no-print">${actions}${c ? `<button class="btn" data-action="printMenu">🖨️ Imprimer</button>` : ''}</div>
+      <div class="row no-print">${actions}${pageLink() ? '<button class="btn" data-action="pageQr">📱 QR joueurs</button>' : ''}${c ? `<button class="btn" data-action="printMenu">🖨️ Imprimer</button>` : ''}</div>
     </div>
     ${ui.printMenu && c ? `<div class="print-menu no-print"><b>Que veux-tu imprimer ?</b>
       <button class="btn accent" data-action="printCourts" data-v="all">Une page par terrain : ${state.plan ? 'tous les tours dans l’ordre' : 'tour en cours'}</button>
@@ -1829,6 +1858,41 @@ function playerFile(name) {
     <h3>Ses matchs</h3>${lines.length ? `<div class="table-wrap"><table><thead><tr><th class="num">Tour</th><th class="num">Terrain</th><th>Avec</th><th>Contre</th><th>Résultat</th><th class="num">Score</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>` : '<p class="muted">Pas encore de match validé.</p>'}
   </div></div>`;
 }
+// ---- remplacer un joueur en plein tour : les autres terrains et les resultats saisis ne bougent pas ----
+const swapTeam = n => { const c = state.current; return c && !c.validated ? c.teams.find(t => t.players.includes(n)) : null; };
+function swapList(name) {
+  const c = state.current, out = playerByName(name), on = new Set(c.teams.flatMap(t => t.players)), st = Engine.stats(state);
+  return state.players.filter(p => p.present && !on.has(p.name))
+    .map(p => ({ p, m: (st.get(p.name) || {}).m || 0, k: (out && p.sex !== out.sex ? 100 : 0) + (out ? Math.abs(lvVal(p.level) - lvVal(out.level)) : 0) }))
+    .sort((a, b) => a.k - b.k || a.m - b.m || a.p.name.localeCompare(b.p.name));
+}
+function swapBox() {
+  const name = ui.swap, t = swapTeam(name); if (!t) { ui.swap = null; return ''; }
+  const out = playerByName(name), list = swapList(name);
+  const row = ({ p, m }) => `<button class="btn sw-row" data-action="swapDo" data-v="${esc(p.name)}">${sexTag(p.name)}<b>${esc(p.name)}</b><small>${LEVEL_LABEL[p.level]} · ${m} match${m > 1 ? 's' : ''}</small></button>`;
+  return `<div class="ov" data-action="closeOv"><div class="ov-box pf sw-box" data-action="noop">
+    <div class="row between"><h2 style="margin:0">Remplacer ${esc(name)}</h2><button class="btn" data-action="closeOv" aria-label="Fermer">✕</button></div>
+    <p class="muted" style="margin:4px 0 12px">Terrain ${t.terrain}, équipe ${esc(t.code)}${out ? ' · ' + LEVEL_LABEL[out.level] : ''}. Les autres terrains ne changent pas.</p>
+    <label class="sw-gone"><input type="checkbox" id="swapGone" ${ui.swapGone ? 'checked' : ''}><span><b>Ne joue plus ce soir</b><br><small class="muted">Décoche si c’est juste pour ce tour : son prénom passe alors au repos.</small></span></label>
+    <h3>Qui entre ?</h3>${list.length ? `<div class="sw-list">${list.map(row).join('')}</div>` : '<p class="muted">Personne n’est au repos. Si quelqu’un vient d’arriver, coche-le d’abord « présent » dans Joueurs.</p>'}
+  </div></div>`;
+}
+function swapPlayer(from, to, gone) {
+  const t = swapTeam(from), pin = playerByName(to), pout = playerByName(from), c = state.current;
+  ui.swap = null;
+  if (!t || !pin || c.teams.some(x => x.players.includes(to))) { toast('Les équipes ont changé, réessaie.', true); render(); return; }
+  commit(() => {
+    c.teams = c.teams.map(x => {
+      if (x !== t) return x;
+      const players = x.players.map(n => n === from ? to : n), ps = players.map(playerByName);
+      return { ...x, players, level: ps.reduce((s, p) => s + (p ? lvVal(p.level) : 0), 0), girls: ps.filter(p => p && p.sex === 'Fille').length };
+    });
+    c.bench = (c.bench || []).filter(n => n !== to && n !== from); c.absents = (c.absents || []).filter(n => n !== to && n !== from);
+    (gone ? c.absents : c.bench).push(from);
+    if (gone && pout) pout.present = false;
+  });
+  toast(`${firstOf(to)} remplace ${firstOf(from)} (terrain ${t.terrain})`);
+}
 // Podium : pluie de confettis (s'arrete toute seule quand le podium est ferme)
 let pdRaf = 0;
 function pdConfetti() {
@@ -1858,7 +1922,7 @@ function pdConfetti() {
   };
   pdRaf = requestAnimationFrame(loop);
 }
-function overlays() { return ui.podium ? renderPodium() : ui.playerCard ? playerFile(ui.playerCard) : ''; }
+function overlays() { return ui.swap ? swapBox() : ui.qr ? qrBox() : ui.podium ? renderPodium() : ui.playerCard ? playerFile(ui.playerCard) : ''; }
 
 /* =====================================================================
    Saison : chaque soiree terminee est gardee en resume (bilan de chaque joueur), le classement les additionne.
@@ -2148,7 +2212,8 @@ function renderScreenFull() {
       <div class="fx-scroll" id="fxScroll" data-action="fxPause" title="Clic : pause / reprise du défilement"><div class="fx-track" id="fxTrack" style="--n:${roundLen([c, nxt])}">${sections.length ? sections.join('') : '<div class="card empty"><h2>Les équipes arrivent bientôt</h2></div>'}</div></div>
       <div class="fx-side">
         <div class="card fx-bench"><h2>Au repos${c && c.bench.length ? ` (${c.bench.length})` : ''}</h2><div class="chips">${c && c.bench.length ? c.bench.map(x => `<span class="chip">${esc(shortName(x))}</span>`).join('') : '<span class="muted">Personne</span>'}</div></div>
-        <div class="card"><h2>Top 8</h2>${top.length ? `<table><tbody>${top.map(r => `<tr class="${r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank}</td><td>${esc(r.p.name)}</td><td class="num">${ecart ? fmtDiff(r.s) : r.s.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Pas encore de match joué.</p>'}</div>
+        ${pageLink() ? `<div class="pg-turn ${top.length ? '' : 'solo'} ${qrTurn() ? 'qr-on' : ''}"><button class="card pg-side" data-action="pageQr" title="Afficher en grand">${qrSvg(pageLink())}<span>Scanne pour suivre<br>ton terrain</span></button>` : ''}
+        <div class="card"><h2>Top 8</h2>${top.length ? `<table><tbody>${top.map(r => `<tr class="${r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank}</td><td>${esc(r.p.name)}</td><td class="num">${ecart ? fmtDiff(r.s) : r.s.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Pas encore de match joué.</p>'}</div>${pageLink() ? '</div>' : ''}
       </div>
     </div>${nextAnnounce(nxt)}</div>`;
 }
@@ -2321,6 +2386,7 @@ function renderSettings() {
       </details>
     </div>
     ${cloudCard()}
+    ${pageCard()}
     <div class="card stack"><h2>Connexion</h2>
       <p class="small muted" style="margin:0">L'appli demande l'identifiant et le mot de passe sur chaque nouvel appareil. Sur un ordinateur partagé, pense à te déconnecter en partant.</p>
       <div><button class="btn" data-action="logout">🔒 Se déconnecter</button></div>
@@ -2748,7 +2814,8 @@ function examplePlayers() {
 try { matchMedia(FX_PHONE).addEventListener('change', () => { if (view === 'ecran') render(); }); } catch (e) {}
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 // Menu telephone : le bouton ouvre / ferme la liste des onglets ; un clic ailleurs la ferme
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (ui.podium || ui.playerCard) { ui.podium = false; ui.playerCard = null; render(); } } });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('li.sw')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (ui.podium || ui.playerCard || ui.swap || ui.qr) { ui.podium = false; ui.playerCard = null; ui.swap = null; ui.qr = false; render(); } } });
 
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-action]');
@@ -2769,12 +2836,19 @@ $('#main').addEventListener('click', e => {
     case 'timerReset': timerReset(); break;
     case 'logout': cloudStop(); authLogout(); break;
     case 'cloudOn': cloudLink(); break;
+    case 'pageOn': pageOn(); break;
+    case 'pageOff': pageOff(); break;
+    case 'pageNew': pageNew(); break;
+    case 'pageCopy': pageCopy(); break;
+    case 'pageQr': ui.qr = true; render(); break;
     case 'cloudOff': cloudUnlink(); break;
     case 'cptAdd': accountAdd(); break;
     case 'cptDel': accountDel(i); break;
     case 'podium': ui.podium = true; ui.playerCard = null; render(); break;
     case 'playerCard': ui.playerCard = b.dataset.v; ui.podium = false; render(); break;
-    case 'closeOv': ui.podium = false; ui.playerCard = null; render(); break;
+    case 'closeOv': ui.podium = false; ui.playerCard = null; ui.swap = null; ui.qr = false; render(); break;
+    case 'swapAsk': ui.swap = b.dataset.v; ui.swapGone = true; render(); break;
+    case 'swapDo': swapPlayer(ui.swap, b.dataset.v, ui.swapGone); break;
     case 'noop': break;
     case 'undo': undoRound(); break;
     case 'res': {
@@ -2842,6 +2916,7 @@ $('#main').addEventListener('click', e => {
 
 $('#main').addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'swapGone') { ui.swapGone = el.checked; return; }
   if (el.id === 'teamFilter') { ui.teamFilter = el.value; render(); return; }
   if (el.id === 'playerSort') { ui.playerSort = el.value; try { localStorage.setItem(STORE_KEY + '-sort', el.value); } catch (err) {} render(); return; }
   if (el.dataset.action === 'rankPresent') { ui.rankPresent = el.checked; render(); return; }
@@ -2940,7 +3015,7 @@ window.addEventListener('storage', e => { if (e.key === STORE_KEY && e.newValue)
    Le serveur refuse une version qui ne suit pas la precedente : on relit alors, on reunit les changements des deux cotes, on renvoie.
    base = dernier etat commun connu, pour savoir qui a change quoi. Tout marche sans internet, l'envoi se fait au retour.
    ===================================================================== */
-var cloud = { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, q: Promise.resolve(), t: null, st: '', ask: false, deny: 0, lastKey: 0 };
+var cloud = { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, q: Promise.resolve(), t: null, st: '', ask: false, deny: 0, lastKey: 0, page: true, pageLast: '' };
 const CK_ON = STORE_KEY + '-partage', CK_BASE = STORE_KEY + '-partage-base';
 const cloudAllowed = () => !!CLOUD_URL && !window.ASLM_NO_AUTO_BACKUP && !!(window.crypto && crypto.subtle);
 const toHex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -2997,8 +3072,10 @@ function cloudMerge(b, l, r) {
   if (hl) return { s: withT(s, l) };
   if (hr) return { s: withT(s, r) };
   // meme tour a l'ecran des deux cotes : chaque terrain garde le resultat saisi, quel que soit l'appareil
-  if (l.current && r.current && l.current.tour === r.current.tour && same(l.current.teams, r.current.teams))
-    s.current = obj3(b.current && same(b.current.teams, r.current.teams) ? b.current : {}, l.current, r.current);
+  // (un ou deux joueurs remplaces sur un appareil : ce sont toujours les memes equipes)
+  const near = (x, y) => Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.reduce((k, t, i) => k + t.players.filter(n => !y[i].players.includes(n)).length, 0) <= 2;
+  if (l.current && r.current && l.current.tour === r.current.tour && !l.current.validated && !r.current.validated && near(l.current.teams, r.current.teams))
+    s.current = obj3(b.current && b.current.tour === r.current.tour && near(b.current.teams, r.current.teams) ? b.current : {}, l.current, r.current);
   return { s };
 }
 // Premiere liaison : on ne remplace jamais sans demander des donnees propres a cet appareil
@@ -3066,7 +3143,7 @@ async function cloudTake(rec, sure) {
 async function cloudPush() {
   if (!cloud.on || cloud.ask) return;
   const snap = JSON.stringify(state), obj = JSON.parse(snap);
-  if (cloud.base && same(obj, cloud.base)) { cloudSay('ok'); return; }
+  if (cloud.base && same(obj, cloud.base)) { await pagePush(); cloudSay('ok'); return; }
   cloudSay('envoi');
   const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cloud.key, new TextEncoder().encode(snap));
   const rec = { rev: cloud.rev + 1, at: { '.sv': 'timestamp' }, iv: bytes64(iv), ct: bytes64(new Uint8Array(ct)) };
@@ -3074,7 +3151,9 @@ async function cloudPush() {
   if (r.status === 401 || r.status === 403) { if (++cloud.deny > 4) throw new Error('refus'); return cloudPull(); } // un autre appareil est passe avant
   if (!r.ok) throw new Error('envoi');
   cloud.deny = 0; cloud.rev = rec.rev; cloud.iv = rec.iv; cloud.base = obj; cloudKeep();
-  if (JSON.stringify(state) !== snap) cloudSoon(); else cloudSay('ok');
+  cloud.page = true;
+  if (JSON.stringify(state) !== snap) { cloudSoon(); return; }
+  await pagePush(); cloudSay('ok');
 }
 function cloudListen() {
   if (!cloud.on) return;
@@ -3099,7 +3178,7 @@ function cloudStop() {
   if (cloud.es) cloud.es.close();
   clearTimeout(cloud.t); clearTimeout(cloudRetry);
   const d = document.getElementById('cloudAsk'); if (d) d.remove();
-  Object.assign(cloud, { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, ask: false, deny: 0 }); cloudSay('');
+  Object.assign(cloud, { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, ask: false, deny: 0, page: true, pageLast: '' }); cloudSay('');
 }
 const cloudWake = () => { if (!cloud.on) return; if (!cloud.es || cloud.es.readyState !== 1) cloudListen(); cloudRun(cloudPull); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cloud.on && cloud.st === 'envoi') { clearTimeout(cloud.t); cloudRun(cloudPush); } } else cloudWake(); });
@@ -3133,6 +3212,135 @@ function cloudUnlink() {
   if (!confirm('Ne plus relier cet appareil ?\nSes données restent ici, mais ne changeront plus avec les autres appareils.')) return;
   try { localStorage.removeItem(CK_ON); localStorage.removeItem(CK_BASE); } catch (e) {}
   cloudStop(); render(); toast('Appareil détaché');
+}
+
+/* ---- Page des joueurs : lecture seule, sans mot de passe, prenoms seulement ----
+   Le lien contient un code (16 octets tires de la cle des organisateurs) qui sert a trouver et a dechiffrer la page.
+   Le serveur ne voit que du texte chiffre. state.page = activee, state.pageNo = numero du lien (« Changer le lien »). */
+const PAGE_URL = 'https://kreaty81.github.io/aslmvolleyballsallebeach/joueurs/';
+async function pageKeys(no) {
+  const s = new Uint8Array(await cloudSub(listKey(), 'aslm-joueurs-' + (no || 0))).slice(0, 16), hex = toHex(s);
+  return { link: PAGE_URL + '#' + bytes64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), id: toHex(await cloudSub(hex, 'id')),
+    key: await crypto.subtle.importKey('raw', await cloudSub(hex, 'cle'), 'AES-GCM', false, ['encrypt']) };
+}
+function pageData() {
+  SN = null;
+  const c = state.current, pl = state.plan, sx = n => (playerByName(n) || {}).sex === 'Fille' ? 'F' : 'G', nm = n => [shortName(n), sx(n)];
+  const round = (rd, live) => {
+    const out = { t: rd.tour, h: pl ? hhmm(tourStart(rd.tour)) : '', b: (rd.bench || []).map(nm), c: [] };
+    for (let t = 1; t <= rd.teams.length / 2; t++) {
+      const [A, B] = rd.teams.filter(x => x.terrain === t), sc = live && (rd.scores || {})[t];
+      out.c.push({ a: [A.code, A.players.map(nm)], b: [B.code, B.players.map(nm)], r: live && rd.results[t] || '', s: sc && Number.isFinite(sc[0]) && Number.isFinite(sc[1]) ? sc.slice(0, 2) : null });
+    }
+    return out;
+  };
+  const nxt = pl && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null, tm = state.timer || {};
+  const d = { club: state.club || '', sub: state.subtitle || '', dur: timerDur(), tm: c && !c.validated ? (tm.end ? { end: tm.end } : tm.left != null ? { left: tm.left } : null) : null,
+    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '',
+    rk: Engine.ranking(state, '', false).filter(r => r.s.m).map(r => [r.rank, ...nm(r.p.name), r.s.m, r.s.pts, fmtAvg(r.s.avg), r.s.sm ? fmtDiff(r.s) : '']) };
+  // soiree terminee : le podium reste visible jusqu'a la prochaine
+  const last = !c && !state.history.length && state.season[state.season.length - 1];
+  if (last && last.pod) d.pod = last.pod.map(g => (g || []).map(n => shortName(n)));
+  return d;
+}
+async function pagePush() {
+  if (!cloud.on || !cloud.page || !state.page) return;
+  const txt = JSON.stringify(pageData()); if (txt === cloud.pageLast) { cloud.page = false; return; }
+  const k = await pageKeys(state.pageNo), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, new TextEncoder().encode(txt));
+  const r = await cloudFetch(`${CLOUD_URL}/joueurs/${k.id}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ esp: cloud.id, pub: { at: { '.sv': 'timestamp' }, iv: bytes64(iv), ct: bytes64(new Uint8Array(ct)) } }) });
+  if (r.status === 401 || r.status === 403) { cloud.page = false; toast('La page des joueurs n’a pas pu être mise à jour (refusée par le service en ligne).', true); return; }
+  if (!r.ok) throw new Error('page');
+  cloud.pageLast = txt; cloud.page = false;
+}
+async function pageClear(no) {
+  const k = await pageKeys(no), r = await cloudFetch(`${CLOUD_URL}/joueurs/${k.id}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ esp: cloud.id }) });
+  if (!r.ok) throw new Error('page');
+}
+// lien de la page (calcule une fois, puis garde)
+let pageMem = { k: '', link: '' };
+function pageLink() {
+  if (!cloudAllowed() || !cloud.on || !state.page || !listKey()) return '';
+  const k = listKey() + '|' + (state.pageNo || 0);
+  if (pageMem.k !== k) { pageMem = { k, link: '' }; pageKeys(state.pageNo).then(x => { if (pageMem.k === k) { pageMem.link = x.link; render(); } }).catch(() => {}); }
+  return pageMem.link;
+}
+function pageOn() { cloud.page = true; cloud.pageLast = ''; commit(() => { state.page = true; }); toast('Page des joueurs activée'); }
+async function pageOff() {
+  if (!confirm('Arrêter la page des joueurs ?\nLeur lien n’affichera plus rien. Tu pourras la réactiver : ce sera le même lien.')) return;
+  try { await pageClear(state.pageNo); } catch (e) { toast('Pas arrêtée : vérifie internet et réessaie.', true); return; }
+  commit(() => { state.page = false; }); toast('Page des joueurs arrêtée');
+}
+async function pageNew() {
+  if (!confirm('Changer le lien ?\nL’ancien lien et l’ancien QR code ne marcheront plus. Il faudra redonner le nouveau aux joueurs.')) return;
+  try { await pageClear(state.pageNo); } catch (e) { toast('Pas changé : vérifie internet et réessaie.', true); return; }
+  cloud.page = true; cloud.pageLast = ''; commit(() => { state.pageNo = (state.pageNo || 0) + 1; }); toast('Nouveau lien prêt');
+}
+function pageCopy() {
+  const t = pageLink(), bad = () => toast('Copie impossible : sélectionne le lien à la main.', true); if (!t) return;
+  try { navigator.clipboard.writeText(t).then(() => toast('Lien copié : colle-le dans WhatsApp.'), bad); } catch (e) { bad(); }
+}
+function pageCard() {
+  if (!cloudAllowed()) return '';
+  const link = pageLink(), info = '<p class="small muted" style="margin:0">Les joueurs scannent le QR code et suivent la soirée sur leur téléphone : leur terrain, le tour suivant et le classement. Sans mot de passe, sans rien pouvoir modifier. Seuls les prénoms sont montrés, à ceux qui ont le lien.</p>';
+  const body = !cloud.on ? '<p style="margin:0"><b>Relie d’abord cet appareil</b> (juste au-dessus).</p>'
+    : !state.page ? '<div><button class="btn primary" data-action="pageOn">📱 Activer la page des joueurs</button></div>'
+    : `<div class="pg-row">${link ? `<button class="pg-qr" data-action="pageQr" title="Afficher en grand">${qrSvg(link)}</button>` : ''}<div class="stack" style="min-width:0;flex:1"><a class="pg-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>
+      <div class="row"><button class="btn primary" data-action="pageQr">QR code en grand</button><button class="btn" data-action="pageCopy">Copier le lien</button></div>
+      <div class="row"><button class="btn" data-action="pageNew">Changer le lien</button><button class="btn" data-action="pageOff">Arrêter</button></div></div></div>`;
+  return `<div class="card stack"><h2>Page des joueurs</h2>${info}${body}</div>`;
+}
+function qrBox() {
+  const link = pageLink(); if (!link) return '';
+  return `<div class="ov" data-action="closeOv"><div class="ov-box pg-box" data-action="noop"><div class="row between"><h2 style="margin:0">Suis ton terrain sur ton téléphone</h2><button class="btn" data-action="closeOv" aria-label="Fermer">✕</button></div>
+    <div class="pg-big">${qrSvg(link)}</div><p style="margin:0">Ouvre l’appareil photo et vise le QR code.</p></div></div>`;
+}
+// QR code (norme ISO 18004, version 6, correction M, texte jusqu'a 106 octets), dessine sans internet
+function qrMatrix(text) {
+  const data = Array.from(new TextEncoder().encode(text)), N = 41, bits = [];
+  if (data.length > 106) throw new Error('texte trop long');
+  const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push(v >> i & 1); };
+  put(4, 4); put(data.length, 8); data.forEach(b => put(b, 8)); put(0, Math.min(4, 864 - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  for (let p = 0xEC; cw.length < 108; p ^= 0xEC ^ 0x11) cw.push(p);
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const gen = Array(15).fill(0).concat(1); for (let i = 0, root = 1; i < 16; i++, root = mul(root, 2)) for (let j = 0; j < 16; j++) { gen[j] = mul(gen[j], root); if (j + 1 < 16) gen[j] ^= gen[j + 1]; }
+  const ecc = d => { const r = Array(16).fill(0); for (const b of d) { const f = b ^ r.shift(); r.push(0); gen.forEach((g, i) => { r[i] ^= mul(g, f); }); } return r; };
+  const blocks = [0, 1, 2, 3].map(i => cw.slice(i * 27, i * 27 + 27)), ec = blocks.map(ecc), all = [];
+  for (let i = 0; i < 27; i++) blocks.forEach(b => all.push(b[i])); for (let i = 0; i < 16; i++) ec.forEach(b => all.push(b[i]));
+  const m = Array.from({ length: N }, () => Array(N).fill(0)), fn = Array.from({ length: N }, () => Array(N).fill(false));
+  const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) { m[y][x] = v ? 1 : 0; fn[y][x] = true; } };
+  for (let i = 0; i < N; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  const ring = (cx, cy, r) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.max(Math.abs(x), Math.abs(y)); set(cx + x, cy + y, r === 4 ? d !== 2 && d !== 4 : d !== 1); } };
+  ring(3, 3, 4); ring(N - 4, 3, 4); ring(3, N - 4, 4); ring(34, 34, 2);
+  const format = mask => {
+    let rem = mask; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const f = (mask << 10 | rem) ^ 0x5412, b = i => f >>> i & 1;
+    for (let i = 0; i < 6; i++) set(8, i, b(i)); set(8, 7, b(6)); set(8, 8, b(7)); set(7, 8, b(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, b(i));
+    for (let i = 0; i < 8; i++) set(N - 1 - i, 8, b(i)); for (let i = 8; i < 15; i++) set(8, N - 15 + i, b(i)); set(8, N - 8, 1);
+  };
+  format(0);
+  let k = 0;
+  for (let right = N - 1; right >= 1; right -= 2) { if (right === 6) right = 5;
+    for (let v = 0; v < N; v++) for (let j = 0; j < 2; j++) { const x = right - j, y = ((right + 1) & 2) === 0 ? N - 1 - v : v; if (!fn[y][x]) { m[y][x] = k < all.length * 8 ? all[k >> 3] >> (7 - (k & 7)) & 1 : 0; k++; } } }
+  const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, x => x % 3, (x, y) => (x + y) % 3, (x, y) => ((x / 3 | 0) + (y / 2 | 0)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+  const apply = i => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!fn[y][x] && MASK[i](x, y) === 0) m[y][x] ^= 1; };
+  const score = () => {
+    let s = 0, dark = 0; const lines = [...m, ...m[0].map((_, x) => m.map(r => r[x]))];
+    for (const l of lines) { const t = l.join(''); (t.match(/0{5,}|1{5,}/g) || []).forEach(r => { s += r.length - 2; }); for (let i = 0; i <= N - 11; i++) { const w = t.substr(i, 11); if (w === '10111010000' || w === '00001011101') s += 40; } }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { dark += m[y][x]; if (x && y && m[y][x] === m[y - 1][x] && m[y][x] === m[y][x - 1] && m[y][x] === m[y - 1][x - 1]) s += 3; }
+    return s + Math.floor(Math.abs(dark / N / N * 100 - 50) / 5) * 10;
+  };
+  let best = 0, low = Infinity; for (let i = 0; i < 8; i++) { apply(i); format(i); const s = score(); if (s < low) { low = s; best = i; } apply(i); }
+  apply(best); format(best); return m;
+}
+// Ecran : le Top 8 et le QR code se partagent la meme case, 20 secondes chacun
+const qrTurn = () => Math.floor(Date.now() / 20000) % 2 === 0;
+setInterval(() => { const t = $('.pg-turn'); if (t) t.classList.toggle('qr-on', qrTurn()); }, 1000);
+let qrMem = {};
+function qrSvg(text) {
+  if (qrMem.t !== text) { const m = qrMatrix(text); let d = ''; m.forEach((r, y) => r.forEach((v, x) => { if (v) d += `M${x + 4} ${y + 4}h1v1h-1z`; })); qrMem = { t: text, s: `<svg class="qr" viewBox="0 0 49 49" shape-rendering="crispEdges" role="img" aria-label="QR code de la page des joueurs"><path fill="#fff" d="M0 0h49v49H0z"/><path fill="#000" d="${d}"/></svg>` }; }
+  return qrMem.s;
 }
 
 // ---- comptes supplementaires (bureau) ----

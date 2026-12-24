@@ -45,21 +45,11 @@ select{width:100%;padding:12px 40px 12px 12px;border:1.5px solid var(--line);bor
 .tabs button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-weight:700;cursor:pointer}
 .tabs button[aria-pressed=true]{background:#FFD21F;color:#14213D}
 h2{font-size:19px;margin:2px 2px 10px}
-.court{padding:0;overflow:hidden}
-.court h3{margin:0;padding:9px 14px;background:#0B4AA8;color:#fff;font-size:17px;display:flex;justify-content:space-between}
-.court.mine{border:3px solid #FFD21F}
-.team{display:flex;gap:10px;align-items:center;padding:10px 12px}
-.team .code{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#FFD21F;color:#14213D;font-weight:900}
-.team.b .code{background:#0B4AA8;color:#fff}
-.team ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;flex:1;font-weight:600;font-size:17px}
-.team li{overflow-wrap:anywhere}
-.team li.x,.chips .x{background:#FFD21F;color:#14213D;border-radius:7px;padding:0 6px;margin:0 -6px}
-.team .win{color:var(--green);font-weight:800;flex:none}
-.vs{text-align:center;color:var(--red);font-weight:800;font-size:12px;letter-spacing:.12em}
-.s{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:2px;background:var(--boy)}.s.F{background:var(--girl)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips span.c{background:var(--soft);border-radius:999px;padding:4px 11px;font-weight:600}
-.chips .c.x{margin:0;border-radius:999px;padding:4px 11px}
+.mt{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.mt:first-of-type{border-top:0}
+.mt div{flex:1;min-width:0}.mt p{margin:0;overflow-wrap:anywhere}
+.mt .r{flex:none;min-width:74px;text-align:center;padding:5px 8px;border-radius:10px;font-weight:800;line-height:1.2;background:var(--soft)}
+.mt .r.w{background:#178A4F;color:#fff}.mt .r.l{background:#D62828;color:#fff}
 table{width:100%;border-collapse:collapse}
 th{font-size:12px;color:var(--muted);text-align:right;padding:4px 6px}td{padding:9px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 th:nth-child(2),td:nth-child(2){text-align:left;font-weight:700}
@@ -73,13 +63,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 <header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.0 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.1 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
 const $ = q => document.querySelector(q), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-let code = '', id = '', key = null, at = 0, data = null, me = mem.get(K_ME), tab = 'terrains', gone = false, seen = '', busy = false;
+let code = '', id = '', key = null, at = 0, data = null, me = mem.get(K_ME), tab = 'matchs', gone = false, seen = '', busy = false;
 const b64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const sha = (a, label) => { const b = new TextEncoder().encode(label), c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return crypto.subtle.digest('SHA-256', c); };
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -123,8 +113,6 @@ setInterval(poll, 8000);
 document.addEventListener('visibilitychange', poll); window.addEventListener('online', poll); window.addEventListener('hashchange', start);
 
 function msg(t, p) { $('#m').innerHTML = `<div class="card c0"><h2>${esc(t)}</h2><p class="muted">${esc(p)}</p></div>`; $('#clock').textContent = ''; }
-const li = n => `<li class="${n[0] === me ? 'x' : ''}"><i class="s ${n[1] === 'F' ? 'F' : ''}"></i>${esc(n[0])}</li>`;
-const chips = l => l.length ? `<div class="chips">${l.map(n => `<span class="c ${n[0] === me ? 'x' : ''}">${esc(n[0])}</span>`).join('')}</div>` : '<p class="muted">Personne</p>';
 const spot = rd => { // ou est-ce que je joue ?
   if (!rd) return null;
   for (let i = 0; i < rd.c.length; i++) for (const s of ['a', 'b']) if (rd.c[i][s][1].some(n => n[0] === me)) return { i, s, o: s === 'a' ? 'b' : 'a', c: rd.c[i] };
@@ -134,7 +122,7 @@ const list = l => l.map(n => esc(n[0])).join(', ');
 const mates = p => list(p.c[p.s][1].filter(n => n[0] !== me));
 function names() {
   const s = new Set(); for (const rd of [data.cur, data.nxt]) if (rd) { rd.b.forEach(n => s.add(n[0])); rd.c.forEach(c => ['a', 'b'].forEach(k => c[k][1].forEach(n => s.add(n[0])))); }
-  data.rk.forEach(r => s.add(r[1])); return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
+  (data.hs || []).forEach(h => h[2].concat(h[3]).forEach(n => s.add(n))); data.rk.forEach(r => s.add(r[1])); return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 function hero() {
   const c = data.cur, p = spot(c), q = spot(data.nxt); let out = '';
@@ -142,16 +130,19 @@ function hero() {
     const k = JSON.stringify([me, c.t, p && !p.rest ? p.i : -1]), fresh = seen && seen !== k ? ' new' : ''; seen = k;
     if (p && !p.rest) {
       const r = p.c.r, win = r && r !== 'N' && (r === 'A') === (p.s === 'a'), sc = p.c.s ? ` ${p.s === 'a' ? p.c.s.join(' – ') : p.c.s.slice().reverse().join(' – ')}` : '';
-      out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p>contre ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>`;
+      out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p><b>contre</b> ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>`;
     } else out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
   }
-  if (me && data.nxt) out += `<div class="card nx"><b>Ensuite, tour ${data.nxt.t}${data.nxt.h ? ' à ' + esc(data.nxt.h) : ''} :</b> ${q && !q.rest ? `terrain ${q.i + 1}, équipe ${esc(q.c[q.s][0])} avec ${mates(q)}` : q ? 'au repos' : 'pas prévu pour toi'}</div>`;
+  if (me && data.nxt) out += `<div class="card nx"><b>Ensuite, tour ${data.nxt.t}${data.nxt.h ? ' à ' + esc(data.nxt.h) : ''} :</b> ${q && !q.rest ? `terrain ${q.i + 1}, équipe ${esc(q.c[q.s][0])} avec ${mates(q)}, contre ${list(q.c[q.o][1])}` : q ? 'au repos' : 'pas prévu pour toi'}</div>`;
   return out;
 }
-function courts(rd, live) {
-  const team = (c, k, r) => `<div class="team ${k}"><span class="code">${esc(c[k][0])}</span><ul>${c[k][1].map(li).join('')}</ul>${live && c.r === r ? '<span class="win">Gagné</span>' : ''}</div>`;
-  return rd.c.map((c, i) => `<section class="card court${['a', 'b'].some(k => c[k][1].some(n => n[0] === me)) ? ' mine' : ''}"><h3><span>Terrain ${i + 1}</span><span>${live && c.s ? c.s.join(' – ') : live && c.r === 'N' ? 'Match nul' : ''}</span></h3>${team(c, 'a', 'A')}<div class="vs">CONTRE</div>${team(c, 'b', 'B')}</section>`).join('')
-    + `<div class="card"><h2>Au repos (${rd.b.length})</h2>${chips(rd.b)}</div>`;
+function mine() { // mes matchs deja joues, le dernier en premier
+  const l = (data.hs || []).filter(h => h[2].includes(me) || h[3].includes(me)).reverse();
+  return `<div class="card"><h2>Mes matchs joués</h2>${l.length ? l.map(h => {
+    const a = h[2].includes(me), us = (a ? h[2] : h[3]).filter(n => n !== me).map(esc).join(', '), them = (a ? h[3] : h[2]).map(esc).join(', ');
+    const win = h[4] !== 'N' && (h[4] === 'A') === a, sc = h[5] ? `<br>${(a ? h[5] : h[5].slice().reverse()).join(' – ')}` : '';
+    return `<div class="mt"><div><p class="muted">Tour ${h[0]} · Terrain ${h[1]}</p><p>avec <b>${us}</b></p><p>contre ${them}</p></div><span class="r ${h[4] === 'N' ? '' : win ? 'w' : 'l'}">${h[4] === 'N' ? 'Nul' : win ? 'Gagné' : 'Perdu'}${sc}</span></div>`;
+  }).join('') : '<p class="muted">Tes matchs terminés s’afficheront ici.</p>'}</div>`;
 }
 function ranking() {
   const e = data.crit === 'Ecart';
@@ -164,15 +155,13 @@ function draw() {
   $('#club').textContent = data.club || 'Tournoi ASLM';
   const a = document.activeElement; if (a && a.id === 'who') return; // menu ouvert : on ne le referme pas
   const ns = names(), pick = ns.length ? `<div class="card"><label class="who" for="who">Je suis</label><select id="who"><option value="">Choisis ton prénom…</option>${me && !ns.includes(me) ? `<option selected value="${esc(me)}">${esc(me)}</option>` : ''}${ns.map(n => `<option value="${esc(n)}" ${n === me ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : '';
-  const c = data.cur; let body = '';
-  if (!c && !data.nxt && !data.rk.length) {
+  let body = '';
+  if (!data.cur && !data.nxt && !data.rk.length) {
     const pod = data.pod && data.pod.some(g => g.length) ? `<div class="card"><h2>Podium de la dernière soirée</h2>${data.pod.map((g, i) => g.length ? `<p>${['🥇', '🥈', '🥉'][i]} <b>${g.map(esc).join(', ')}</b></p>` : '').join('')}</div>` : '';
     body = `<div class="card c0"><h2>Les équipes arrivent bientôt</h2><p class="muted">Garde cette page ouverte, elle se met à jour toute seule.</p></div>${pod}`;
   } else {
-    body = hero() + `<div class="tabs"><button data-tab="terrains" aria-pressed="${tab === 'terrains'}">Terrains</button>${data.nxt ? `<button data-tab="suite" aria-pressed="${tab === 'suite'}">Tour suivant</button>` : ''}<button data-tab="rang" aria-pressed="${tab === 'rang'}">Classement</button></div>`;
-    if (tab === 'rang') body += ranking();
-    else if (tab === 'suite' && data.nxt) body += `<h2>Tour ${data.nxt.t}${data.nxt.h ? ' · ' + esc(data.nxt.h) : ''}</h2>` + courts(data.nxt, false);
-    else body += c ? `<h2>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</h2>` + courts(c, true) : '<div class="card c0"><p class="muted">Les équipes arrivent bientôt.</p></div>';
+    body = !me ? '<div class="card c0"><h2>Choisis ton prénom</h2><p class="muted">Tu verras ton terrain, ton équipe et tes matchs.</p></div>'
+      : hero() + `<div class="tabs"><button data-tab="matchs" aria-pressed="${tab === 'matchs'}">Mes matchs</button><button data-tab="rang" aria-pressed="${tab === 'rang'}">Classement</button></div>` + (tab === 'rang' ? ranking() : mine());
   }
   const y = scrollY; $('#m').innerHTML = pick + body; scrollTo(0, y); clock();
 }

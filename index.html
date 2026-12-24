@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.0';
+var APP_VERSION = '6.1';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -477,20 +477,34 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 /* Page des joueurs : QR code */
 .qr{display:block;width:100%;height:auto;border-radius:8px}
 .pg-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.pg-qr{width:150px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;flex:none}
+.pg-qr{width:164px;padding:7px;border:3px solid #FFD21F;border-radius:14px;background:#0B4AA8;cursor:pointer;flex:none}
 .pg-link{overflow-wrap:anywhere;font-size:13px;color:var(--blue)}
-.pg-box{width:auto;max-width:100%;text-align:center}
+.ov-box.pg-box{width:auto;max-width:100%;text-align:center;background:#0B4AA8;color:#fff;border:6px solid #FFD21F}
+.ov-box.pg-box h2{color:#FFD21F}
+.pg-box p{font-weight:700}
+.pg-box .btn{color:#14213D;background:#fff}
 .pg-box h2{font-size:clamp(18px,2.6vh,30px);text-align:left}
-.pg-big{width:min(68vh,78vw);margin:12px auto}
-.pg-side{display:flex;flex-direction:column;align-items:center;gap:.6vh;cursor:pointer;font:inherit;text-align:center;background:#fff;color:#0B2A66}
-.pg-side .qr{width:min(100%,24vh)}
-.pg-turn{display:grid;flex:none}
-.pg-turn>*{grid-area:1/1;min-width:0}
-.pg-turn>.pg-side,.pg-turn.qr-on>div,.pg-turn.solo>div{visibility:hidden}
-.pg-turn.qr-on>.pg-side,.pg-turn.solo>.pg-side{visibility:visible}
-.pg-turn>.pg-side{justify-content:center}
-.pg-side span{font-size:1.9vh;font-weight:800;line-height:1.15}
-@media (max-width:700px),(max-height:500px){.fx-side .pg-side{display:none}.fx-side .pg-turn>div{visibility:visible!important}}
+.pg-big{width:min(66vh,74vw);margin:12px auto}
+.pg-side{display:flex;flex-direction:column;align-items:center;gap:.6vh;cursor:pointer;font:inherit;text-align:center}
+.fx-side .pg-side{background:#0B4AA8;color:#FFD21F;border:.5vh solid #FFD21F}
+.pg-side .qr{width:min(100%,20vh)}
+.pg-side span{font-size:1.9vh;font-weight:800;line-height:1.15;white-space:nowrap}
+.fx-side .fx-bench .chip{font-size:var(--chip,2.2vh);padding:.14em .4em}
+@media (max-width:700px),(max-height:500px),(orientation:portrait){.fx-side .pg-side{display:none}}
+@media (min-width:701px) and (min-height:501px) and (orientation:landscape){
+  /* QR code toujours visible : la colonne de droite monte jusqu'en haut, a cote du bandeau */
+  .fx.has-qr{display:grid;grid-template-columns:minmax(0,1fr) 15vw;grid-template-rows:auto minmax(0,1fr);gap:1.2vh 1vw}
+  .fx.has-qr .fx-body{display:contents}
+  .fx.has-qr .fx-side{grid-column:2;grid-row:1 / span 2}
+  .fx.has-qr .fx-tmr{position:static;transform:none;margin:0 auto;display:flex;align-items:center}
+  .fx.has-qr .fx-tmr .tmr-ctl{position:static;transform:none}
+  .fx.has-qr .fx-pause span{display:none}
+  .fx.has-qr .fx-btns .btn{white-space:nowrap}
+  body:not(.fs) .fx.has-qr .fx-title b{font-size:3vh;white-space:nowrap}
+  body:not(.fs) .fx.has-qr .fx-tmr ~ .fx-tour{display:none}
+  .fx.has-qr .fx-side td{padding-top:.12vh;padding-bottom:.12vh}
+}
+@media (min-width:701px) and (max-width:1200px) and (min-height:501px) and (orientation:landscape){.fx.has-qr .fx-title{display:none}.fx.has-qr .fx-head{flex-wrap:wrap}}
 /* Remplacer un joueur : prenoms cliquables sur le tour en cours */
 .team.big li.sw{cursor:pointer;border-radius:8px}
 .team.big li.sw .nm{text-decoration:underline dotted 2px;text-decoration-color:var(--muted);text-underline-offset:4px}
@@ -758,6 +772,10 @@ body.tmr-soon .fx-next{display:block}
   .pd-score{font-size:11px}
   .pd-best{flex-direction:column;gap:8px;align-items:stretch}
 }
+/* iPhone : une case dont l'ecriture fait moins de 16px fait zoomer toute la page quand on la touche */
+@media (max-width:800px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea,#main input[type=text]{font-size:max(16px,1em) !important}}
+button,a,label,select,input{touch-action:manipulation}
+@media (max-width:800px),(pointer:coarse){body.view-joueurs td input[type=text]{min-width:186px;padding-left:2px !important;padding-right:0 !important}body.view-joueurs td select{padding-left:0 !important;padding-right:0 !important}}
 </style>
 </head>
 <body>
@@ -2203,17 +2221,17 @@ function renderScreenFull() {
   const nxt = pl && pl.rounds && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null;
   if (nxt) sections.push(`<div class="fx-sec next"><div class="fx-st">Tour suivant : tour ${nxt.tour} · ${hhmm(tourStart(nxt.tour))}</div><div class="fx-grid">${courtsOf(nxt)}</div></div>`);
   const tourLabel = c ? `Tour ${c.tour}` : `Tour ${lastTourNo() + 1}`;
-  return `<div class="fx">
+  return `<div class="fx${pageLink() ? ' has-qr' : ''}">
     <div class="fx-head"><button type="button" class="logo-btn" data-refresh title="Actualiser" aria-label="Actualiser"><img src="${esc(currentLogoSrc())}" alt=""><span class="rf" aria-hidden="true">⟳</span></button><div class="fx-title"><b>${esc(state.club)}</b><span>${esc(state.subtitle)}</span></div>
-      ${c && !c.validated ? timerHTML('fx-tmr') : ''}<div class="fx-tour">${tourLabel}</div><button class="btn fx-pause no-print" id="fxPauseBtn" data-action="fxPause">${ui.fxPaused ? '▶ Défilement' : '⏸ Défilement'}</button>${document.body.classList.contains('fs')
+      ${c && !c.validated ? timerHTML('fx-tmr') : ''}<div class="fx-tour">${tourLabel}</div><button class="btn fx-pause no-print" id="fxPauseBtn" data-action="fxPause" title="Arrêter ou relancer le défilement" aria-label="Défilement">${ui.fxPaused ? '▶' : '⏸'}<span>&nbsp;Défilement</span></button>${document.body.classList.contains('fs')
         ? '<button class="fx-exit no-print" data-action="fullscreen" title="Quitter le plein écran (Échap)">✕</button>'
         : '<div class="fx-btns no-print"><button class="btn" data-action="fullscreen">Plein écran</button></div>'}</div>
     <div class="fx-body">
       <div class="fx-scroll" id="fxScroll" data-action="fxPause" title="Clic : pause / reprise du défilement"><div class="fx-track" id="fxTrack" style="--n:${roundLen([c, nxt])}">${sections.length ? sections.join('') : '<div class="card empty"><h2>Les équipes arrivent bientôt</h2></div>'}</div></div>
       <div class="fx-side">
+        ${pageLink() ? `<button class="card pg-side" data-action="pageQr" title="Afficher en grand">${qrSvg(pageLink())}<span>Scanne : ton terrain</span></button>` : ''}
         <div class="card fx-bench"><h2>Au repos${c && c.bench.length ? ` (${c.bench.length})` : ''}</h2><div class="chips">${c && c.bench.length ? c.bench.map(x => `<span class="chip">${esc(shortName(x))}</span>`).join('') : '<span class="muted">Personne</span>'}</div></div>
-        ${pageLink() ? `<div class="pg-turn ${top.length ? '' : 'solo'} ${qrTurn() ? 'qr-on' : ''}"><button class="card pg-side" data-action="pageQr" title="Afficher en grand">${qrSvg(pageLink())}<span>Scanne pour suivre<br>ton terrain</span></button>` : ''}
-        <div class="card"><h2>Top 8</h2>${top.length ? `<table><tbody>${top.map(r => `<tr class="${r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank}</td><td>${esc(r.p.name)}</td><td class="num">${ecart ? fmtDiff(r.s) : r.s.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Pas encore de match joué.</p>'}</div>${pageLink() ? '</div>' : ''}
+        <div class="card"><h2>Top 8</h2>${top.length ? `<table><tbody>${top.map(r => `<tr class="${r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank}</td><td>${esc(r.p.name)}</td><td class="num">${ecart ? fmtDiff(r.s) : r.s.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Pas encore de match joué.</p>'}</div>
       </div>
     </div>${nextAnnounce(nxt)}</div>`;
 }
@@ -2234,7 +2252,13 @@ function nextAnnounce(nxt) {
 }
 // Defilement continu : si les terrains ne tiennent pas dans l'ecran, la liste monte doucement en boucle.
 const FX_PHONE = '(max-width:700px), (max-height:500px)';
+// les noms au repos restent tous visibles : ecriture un peu plus petite s'ils sont nombreux
+function fitBench() {
+  const b = $('.fx-bench'); if (!b || matchMedia(FX_PHONE).matches) return;
+  for (let v = 2.2; v >= 1.2; v -= 0.1) { b.style.setProperty('--chip', v.toFixed(1) + 'vh'); if (b.scrollHeight <= b.clientHeight + 1) break; }
+}
 function startScroll() {
+  fitBench();
   const box = $('#fxScroll'), tr = $('#fxTrack');
   if (!box || !tr || tr.dataset.loop) return;
   // prenom trop long : on l'ecrit un peu plus petit au lieu de le couper
@@ -3234,9 +3258,16 @@ function pageData() {
     }
     return out;
   };
+  // matchs deja joues (15 derniers tours) : [tour, terrain, equipe A, equipe B, gagnant, score]
+  const hs = [], rows = state.history.slice(-30 * state.settings.courts);
+  for (let i = 0; i < rows.length; i++) {
+    const a = rows[i], b = rows[i + 1]; if (!b || a.tour !== b.tour || a.terrain !== b.terrain) continue;
+    if (!(c && c.validated && c.tour === a.tour)) hs.push([a.tour, a.terrain, a.players.map(shortName), b.players.map(shortName), a.result === b.result ? 'N' : a.result === 'Victoire' ? 'A' : 'B', a.pf != null && b.pf != null ? [a.pf, b.pf] : null]);
+    i++;
+  }
   const nxt = pl && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null, tm = state.timer || {};
   const d = { club: state.club || '', sub: state.subtitle || '', dur: timerDur(), tm: c && !c.validated ? (tm.end ? { end: tm.end } : tm.left != null ? { left: tm.left } : null) : null,
-    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '',
+    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs,
     rk: Engine.ranking(state, '', false).filter(r => r.s.m).map(r => [r.rank, ...nm(r.p.name), r.s.m, r.s.pts, fmtAvg(r.s.avg), r.s.sm ? fmtDiff(r.s) : '']) };
   // soiree terminee : le podium reste visible jusqu'a la prochaine
   const last = !c && !state.history.length && state.season[state.season.length - 1];
@@ -3334,9 +3365,6 @@ function qrMatrix(text) {
   let best = 0, low = Infinity; for (let i = 0; i < 8; i++) { apply(i); format(i); const s = score(); if (s < low) { low = s; best = i; } apply(i); }
   apply(best); format(best); return m;
 }
-// Ecran : le Top 8 et le QR code se partagent la meme case, 20 secondes chacun
-const qrTurn = () => Math.floor(Date.now() / 20000) % 2 === 0;
-setInterval(() => { const t = $('.pg-turn'); if (t) t.classList.toggle('qr-on', qrTurn()); }, 1000);
 let qrMem = {};
 function qrSvg(text) {
   if (qrMem.t !== text) { const m = qrMatrix(text); let d = ''; m.forEach((r, y) => r.forEach((v, x) => { if (v) d += `M${x + 4} ${y + 4}h1v1h-1z`; })); qrMem = { t: text, s: `<svg class="qr" viewBox="0 0 49 49" shape-rendering="crispEdges" role="img" aria-label="QR code de la page des joueurs"><path fill="#fff" d="M0 0h49v49H0z"/><path fill="#000" d="${d}"/></svg>` }; }

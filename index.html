@@ -13,6 +13,9 @@
 
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
+// Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
+var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
+var ACCOUNT_KEY = 'aslm-beach-compte'; // identifiant du compte supplementaire (ex. bureau), absent pour l'organisateur
 // connecte = bonne empreinte + cle de la liste des joueurs (chiffree) sur cet appareil
 function authOk() { try { return [localStorage, sessionStorage].some(function (st) { return st.getItem(AUTH_KEY) === AUTH_HASH && !!st.getItem(LIST_KEY); }); } catch (e) { return false; } }
 if (!authOk()) document.documentElement.classList.add('locked');
@@ -188,8 +191,8 @@ td.num,th.num{text-align:center}
 tr.p1 td{background:var(--gold)} tr.p2 td{background:var(--silver)} tr.p3 td{background:var(--bronze)}
 tr.p1 td,tr.p2 td,tr.p3 td{font-weight:700}
 .rank{font-weight:800;font-size:16px}
-input[type=text],input[type=number],select,textarea{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 10px;min-width:0}
-input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:0;border-color:var(--blue)}
+input[type=text],input[type=password],input[type=number],select,textarea{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 10px;min-width:0}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:0;border-color:var(--blue)}
 td input[type=text]{width:100%;min-width:140px;border-color:transparent;background:transparent}
 td input[type=text]:hover{border-color:var(--line)}
 td select{border-color:transparent;background:transparent}
@@ -655,7 +658,7 @@ body.tmr-soon .fx-next{display:block}
   <form id="gateForm" autocomplete="on">
     <img class="g-logo" id="gateLogo" alt="">
     <h1 id="g-title">ASLM Beach&amp;Salle</h1>
-    <p class="g-sub">Accès réservé à l'organisateur</p>
+    <p class="g-sub">Accès réservé aux organisateurs</p>
     <label>Identifiant<input type="text" id="gateUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>Mot de passe<input type="password" id="gatePass" name="password" autocomplete="current-password" required></label>
     <label class="g-keep"><input type="checkbox" id="gateKeep" checked> Rester connecté sur cet appareil</label>
@@ -672,24 +675,40 @@ body.tmr-soon .fx-next{display:block}
     var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt || 'ASLM-Beach&Salle'), iterations: 200000 }, key, 256);
     return Array.from(new Uint8Array(bits)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
+  window.gateHash = hashOf;
+  var unhex = function (t) { return Uint8Array.from(t.match(/../g), function (x) { return parseInt(x, 16); }); };
+  // Compte supplementaire : son mot de passe ouvre une copie chiffree de la cle, gardee en ligne. Rend la cle, ou null.
+  async function accountKey(u, p) {
+    if (!CLOUD_URL || window.ASLM_NO_AUTO_BACKUP) return null;
+    var id = await hashOf(u, p, 'ASLM-Beach&Salle-compte-id');
+    var r = await fetch(CLOUD_URL + '/comptes/' + id + '.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('reseau');
+    var d = await r.json(); if (!d || !d.ct) return null;
+    var k = await crypto.subtle.importKey('raw', unhex(await hashOf(u, p, 'ASLM-Beach&Salle-compte-cle')), 'AES-GCM', false, ['decrypt']);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unhex(d.iv) }, k, unhex(d.ct)));
+  }
   f.addEventListener('submit', async function (e) {
     e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Vérification…';
     try {
       var u = document.getElementById('gateUser').value, p = document.getElementById('gatePass').value;
       var h = await hashOf(u, p);
-      if (h === AUTH_HASH) {
+      var main = h === AUTH_HASH, lk = null, net = true;
+      if (!main) try { lk = await accountKey(u, p); } catch (x) { net = false; }
+      if (main || lk) {
         // cle de dechiffrement de la liste des joueurs (autre sel : l'empreinte ci-dessus ne permet pas de la retrouver)
-        var lk = await hashOf(u, p, 'ASLM-Beach&Salle-liste');
+        if (main) lk = await hashOf(u, p, 'ASLM-Beach&Salle-liste');
         try {
           var st = document.getElementById('gateKeep').checked ? localStorage : sessionStorage;
-          st.setItem(AUTH_KEY, h); st.setItem(LIST_KEY, lk);
+          st.setItem(AUTH_KEY, AUTH_HASH); st.setItem(LIST_KEY, lk);
+          if (main) localStorage.removeItem(ACCOUNT_KEY);
+          else { localStorage.setItem(ACCOUNT_KEY, u.trim()); localStorage.setItem('aslm-beach-app-v1-partage', '1'); } // relie tout de suite
         } catch (x) {}
         document.getElementById('gatePass').value = '';
         document.documentElement.classList.remove('locked');
         if (typeof render === 'function') try { render(); } catch (x) {}
-        if (typeof unlockRoster === 'function') try { unlockRoster(lk); } catch (x) {}
+        if (typeof unlockRoster === 'function') try { unlockRoster(lk); cloudStart(); } catch (x) {}
       } else {
-        err.textContent = 'Identifiant ou mot de passe incorrect.';
+        err.textContent = net ? 'Identifiant ou mot de passe incorrect.' : 'Identifiant ou mot de passe incorrect, ou pas d’internet (le compte du bureau en a besoin la première fois).';
         document.getElementById('gatePass').value = ''; document.getElementById('gatePass').focus();
       }
     } catch (x) { err.textContent = 'Connexion impossible sur ce navigateur.'; }
@@ -700,7 +719,7 @@ body.tmr-soon .fx-next{display:block}
   if (!authOk()) setTimeout(function () { var u = document.getElementById('gateUser'); if (u) u.focus(); }, 50);
 })();
 function authLogout() {
-  try { [localStorage, sessionStorage].forEach(function (st) { st.removeItem(AUTH_KEY); st.removeItem(LIST_KEY); }); } catch (e) {}
+  try { [localStorage, sessionStorage].forEach(function (st) { st.removeItem(AUTH_KEY); st.removeItem(LIST_KEY); st.removeItem(ACCOUNT_KEY); }); } catch (e) {}
   document.documentElement.classList.add('locked');
   var u = document.getElementById('gateUser'); if (u) { u.value = ''; u.focus(); }
 }
@@ -718,6 +737,7 @@ function authLogout() {
       <button data-view="ecran">Écran</button>
     </nav>
     <span class="nav-save" id="saveState"></span>
+    <span class="nav-save" id="cloudState"></span>
     <button id="saveBtn" class="save-btn" type="button" title="Enregistrer un fichier de sauvegarde (joueurs, niveaux, sexes, tours) dans Téléchargements" aria-label="Sauvegarder">💾<span class="sv-txt"> Sauvegarder</span></button>
   </div>
 </div>
@@ -1172,6 +1192,7 @@ function load() {
     localStorage.setItem(STORE_KEY + '-test', '1');
     localStorage.removeItem(STORE_KEY + '-test');
     if (raw) return migrate(JSON.parse(raw));
+    localStorage.setItem(STORE_KEY + '-neuf', '1'); // appareil jamais utilise (voir cloudFirst)
   } catch (e) { storageOk = false; }
   return defaultState();
 }
@@ -1184,6 +1205,7 @@ function save() {
     lastSaved = new Date();
   } catch (e) { storageOk = false; }
   renderHeader();
+  if (cloud && cloud.on) cloudSoon();
 }
 
 /* =====================================================================
@@ -1324,7 +1346,7 @@ function toast(msg, isErr) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = 'toast' + (isErr ? ' err' : ''); }, isErr ? 4200 : 2600);
 }
-function commit(fn) { fn(); save(); render(); checkReplan(); }
+function commit(fn) { fn(); try { localStorage.removeItem(STORE_KEY + '-neuf'); } catch (e) {} save(); render(); checkReplan(); }
 // Quelqu'un arrive ou s'en va pendant le tournoi : les tours prevus suivants sont refaits automatiquement
 // (le tour en cours ne bouge pas, il est deja sur les terrains).
 let replanTimer = null;
@@ -2192,6 +2214,7 @@ function renderSettings() {
         <div class="row" style="margin-top:12px"><button class="btn" data-action="defaultWeights">Tout remettre sur « Normal »</button></div>
       </details>
     </div>
+    ${cloudCard()}
     <div class="card stack"><h2>Connexion</h2>
       <p class="small muted" style="margin:0">L'appli demande l'identifiant et le mot de passe sur chaque nouvel appareil. Sur un ordinateur partagé, pense à te déconnecter en partant.</p>
       <div><button class="btn" data-action="logout">🔒 Se déconnecter</button></div>
@@ -2642,7 +2665,11 @@ $('#main').addEventListener('click', e => {
     case 'timerToggle': timerToggle(); break;
     case 'defaultLv': commit(() => { state.settings.lvPts = { ...defaultState().settings.lvPts }; }); toast('Points par niveau remis à 3 / 2 / 1'); break;
     case 'timerReset': timerReset(); break;
-    case 'logout': authLogout(); break;
+    case 'logout': cloudStop(); authLogout(); break;
+    case 'cloudOn': cloudLink(); break;
+    case 'cloudOff': cloudUnlink(); break;
+    case 'cptAdd': accountAdd(); break;
+    case 'cptDel': accountDel(i); break;
     case 'podium': ui.podium = true; ui.playerCard = null; render(); break;
     case 'playerCard': ui.playerCard = b.dataset.v; ui.podium = false; render(); break;
     case 'closeOv': ui.podium = false; ui.playerCard = null; render(); break;
@@ -2805,12 +2832,254 @@ document.addEventListener('click', e => {
 }, true);
 window.addEventListener('storage', e => { if (e.key === STORE_KEY && e.newValue) { try { state = migrate(JSON.parse(e.newValue)); render(); } catch (err) {} } });
 
+/* =====================================================================
+   Partage entre appareils : le meme etat sur le PC, le telephone et chez le bureau.
+   L'etat entier est chiffre (AES-GCM, cle tiree de la cle de connexion) puis range en ligne avec un numero de version.
+   Le serveur refuse une version qui ne suit pas la precedente : on relit alors, on reunit les changements des deux cotes, on renvoie.
+   base = dernier etat commun connu, pour savoir qui a change quoi. Tout marche sans internet, l'envoi se fait au retour.
+   ===================================================================== */
+var cloud = { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, q: Promise.resolve(), t: null, st: '', ask: false, deny: 0, lastKey: 0 };
+const CK_ON = STORE_KEY + '-partage', CK_BASE = STORE_KEY + '-partage-base';
+const cloudAllowed = () => !!CLOUD_URL && !window.ASLM_NO_AUTO_BACKUP && !!(window.crypto && crypto.subtle);
+const toHex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+const unHex = t => Uint8Array.from(t.match(/../g) || [], x => parseInt(x, 16));
+const bytes64 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); };
+const listKey = () => { try { return localStorage.getItem(LIST_KEY) || sessionStorage.getItem(LIST_KEY); } catch (e) { return null; } };
+const isMainAccount = () => { try { return !localStorage.getItem(ACCOUNT_KEY); } catch (e) { return true; } };
+async function cloudSub(hex, label) {
+  const a = unHex(hex), b = new TextEncoder().encode(label), c = new Uint8Array(a.length + b.length);
+  c.set(a); c.set(b, a.length); return crypto.subtle.digest('SHA-256', c);
+}
+const cloudUrl = () => `${CLOUD_URL}/partage/${cloud.id}.json`;
+
+// ---- comparer et reunir ----
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+  : v === undefined ? 'null' : JSON.stringify(v);
+const same = (a, b) => canon(a) === canon(b);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const pick3 = (b, l, r) => same(l, b) ? r : l;
+function obj3(b, l, r) {
+  const o = {}; b = isObj(b) ? b : {};
+  for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+    const v = isObj(l[k]) && isObj(r[k]) ? obj3(b[k], l[k], r[k]) : pick3(b[k], l[k], r[k]);
+    if (v !== undefined) o[k] = v;
+  }
+  return o;
+}
+// listes d'elements nommes : ajouts des deux cotes gardes, une suppression d'un cote est respectee
+function list3(b, l, r, key, join) {
+  const m = a => new Map((a || []).map(x => [x[key], x])), B = m(b), L = m(l), R = m(r), out = [];
+  for (const [k, x] of R) { if (L.has(k)) out.push(join(B.get(k), L.get(k), x)); else if (!B.has(k)) out.push(x); }
+  for (const [k, x] of L) if (!R.has(k) && !B.has(k)) out.push(x);
+  return out;
+}
+const rowSig = r => canon({ ...r, stamp: 0 });
+const T_KEYS = ['history', 'current', 'plan', 'seasonRaw'];
+const withT = (s, from) => { const o = { ...s }; T_KEYS.forEach(k => { o[k] = from[k]; }); return o; };
+function cloudMerge(b, l, r) {
+  const s = obj3({}, {}, r);
+  for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) s[k] = pick3(b[k], l[k], r[k]);
+  s.settings = obj3(b.settings, l.settings, r.settings);
+  s.players = list3(b.players, l.players, r.players, 'name', obj3);
+  s.season = list3(b.season, l.season, r.season, 'id', pick3).sort((x, z) => String(x.date || '').localeCompare(String(z.date || '')));
+  s.rosterSteps = [...new Set([...(r.rosterSteps || []), ...(l.rosterSteps || [])])];
+  const sig = a => (a || []).map(rowSig), B = sig(b.history), L = sig(l.history), R = sig(r.history);
+  const hl = !same(L, B), hr = !same(R, B), inside = (a, c) => { const z = new Set(c); return a.length > 0 && a.every(x => z.has(x)); };
+  if (hl && hr) {
+    if (inside(L, R)) return { s: withT(s, r) };
+    if (inside(R, L)) return { s: withT(s, l) };
+    if (L.length || R.length) return { ask: true, here: withT(s, l), online: withT(s, r) };
+    return { s };
+  }
+  if (hl) return { s: withT(s, l) };
+  if (hr) return { s: withT(s, r) };
+  // meme tour a l'ecran des deux cotes : chaque terrain garde le resultat saisi, quel que soit l'appareil
+  if (l.current && r.current && l.current.tour === r.current.tour && same(l.current.teams, r.current.teams))
+    s.current = obj3(b.current && same(b.current.teams, r.current.teams) ? b.current : {}, l.current, r.current);
+  return { s };
+}
+// Premiere liaison : on ne remplace jamais sans demander des donnees propres a cet appareil
+function cloudFirst(l, r) {
+  const season = mergeSeason(r.season, l.season), online = { ...r, season }, here = { ...l, season };
+  let neuf = false; try { neuf = localStorage.getItem(STORE_KEY + '-neuf') === '1'; } catch (e) {}
+  if (neuf) return { s: online };
+  const rows = new Set((r.history || []).map(rowSig)), list = s => canon((s.players || []).map(p => [p.name, p.sex, p.level, p.team || '']).sort((a, b) => a[0] < b[0] ? -1 : 1));
+  const c = l.current, started = c && !c.validated && Object.keys(c.results || {}).length && !same(c, r.current);
+  if ((l.history || []).every(x => rows.has(rowSig(x))) && !started && list(l) === list(r)) return { s: online };
+  return { ask: true, first: true, here, online };
+}
+
+// ---- echanges ----
+function cloudSay(st) {
+  cloud.st = st;
+  const t = !cloud.on ? '' : st === 'ok' ? '☁️ Partagé' : st === 'envoi' ? '☁️ Envoi…' : st === 'hors' ? '☁️ Hors ligne' : '☁️ …';
+  const a = $('#cloudState'), b = $('#cloudLine'); if (a) a.textContent = t;
+  if (b) b.textContent = cloudLine();
+}
+const cloudLine = () => cloud.st === 'ok' ? '✅ Relié : tout est à jour en ligne.' : cloud.st === 'hors' ? '⚠️ Pas d’internet pour le moment : tout est gardé ici, l’envoi se fera tout seul.' : '⏳ Mise à jour en cours…';
+let cloudRetry = null;
+function cloudRun(fn) {
+  cloud.q = cloud.q.then(() => cloud.on ? fn() : null).catch(() => { cloud.deny = 0; cloudSay('hors'); clearTimeout(cloudRetry); cloudRetry = setTimeout(() => cloudRun(cloudPull), 12000); });
+  return cloud.q;
+}
+function cloudSoon() { if (cloud.ask) return; cloudSay('envoi'); clearTimeout(cloud.t); cloud.t = setTimeout(() => cloudRun(cloudPush), 600); }
+function cloudKeep() { try { localStorage.setItem(CK_BASE, JSON.stringify({ id: cloud.id, rev: cloud.rev, iv: cloud.iv, base: cloud.base })); } catch (e) {} }
+function cloudEditing() {
+  const a = document.activeElement, dt = Date.now() - cloud.lastKey;
+  if (!a || !a.matches('input:not([type=checkbox]):not([type=range]),textarea,select')) return false;
+  return dt < (/^cpt/.test(a.id) && a.value ? 60000 : 5000);
+}
+['keydown', 'input', 'focusin'].forEach(t => document.addEventListener(t, () => { cloud.lastKey = Date.now(); }, true));
+async function cloudFetch(url, opt) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  try { return await fetch(url, { cache: 'no-store', ...opt, signal: c.signal }); } finally { clearTimeout(t); }
+}
+async function cloudPull() {
+  const r = await cloudFetch(cloudUrl()); if (!r.ok) throw new Error('lecture');
+  return cloudTake(await r.json(), true);
+}
+async function cloudTake(rec, sure) {
+  if (!cloud.on || cloud.ask) return;
+  if (!rec) { cloud.rev = 0; cloud.iv = ''; cloud.base = null; return cloudPush(); }
+  if (cloud.base && rec.iv === cloud.iv) return cloudPush();
+  if (!sure && cloud.base && rec.rev < cloud.rev) return; // annonce arrivee en retard
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(rec.iv) }, cloud.key, b64Bytes(rec.ct));
+  while (cloudEditing()) await new Promise(ok => setTimeout(ok, 500)); // ne pas effacer une saisie en cours
+  if (!cloud.on) return;
+  const remote = JSON.parse(JSON.stringify(migrate(JSON.parse(new TextDecoder().decode(plain))))), local = JSON.parse(JSON.stringify(state));
+  const m = cloud.base ? cloudMerge(cloud.base, local, remote) : cloudFirst(local, remote);
+  const adopt = s => {
+    cloud.rev = rec.rev; cloud.iv = rec.iv; cloud.base = remote; cloudKeep();
+    if (!same(s, local)) {
+      state = migrate(JSON.parse(JSON.stringify(s))); // copie : la base commune ne doit pas bouger avec l'etat
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); lastSaved = new Date(); } catch (e) { storageOk = false; }
+      render();
+    }
+  };
+  if (m.ask) { cloud.ask = true; cloudAsk(m, s => { cloud.ask = false; adopt(s); cloudRun(cloudPush); }); return; }
+  adopt(m.s);
+  return cloudPush();
+}
+async function cloudPush() {
+  if (!cloud.on || cloud.ask) return;
+  const snap = JSON.stringify(state), obj = JSON.parse(snap);
+  if (cloud.base && same(obj, cloud.base)) { cloudSay('ok'); return; }
+  cloudSay('envoi');
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cloud.key, new TextEncoder().encode(snap));
+  const rec = { rev: cloud.rev + 1, at: { '.sv': 'timestamp' }, iv: bytes64(iv), ct: bytes64(new Uint8Array(ct)) };
+  const r = await cloudFetch(cloudUrl() + '?print=silent', { method: 'PUT', body: JSON.stringify(rec) });
+  if (r.status === 401 || r.status === 403) { if (++cloud.deny > 4) throw new Error('refus'); return cloudPull(); } // un autre appareil est passe avant
+  if (!r.ok) throw new Error('envoi');
+  cloud.deny = 0; cloud.rev = rec.rev; cloud.iv = rec.iv; cloud.base = obj; cloudKeep();
+  if (JSON.stringify(state) !== snap) cloudSoon(); else cloudSay('ok');
+}
+function cloudListen() {
+  if (!cloud.on) return;
+  if (cloud.es) cloud.es.close();
+  const es = cloud.es = new EventSource(cloudUrl());
+  es.addEventListener('put', e => {
+    let d = null; try { d = JSON.parse(e.data); } catch (x) {}
+    cloudRun(() => d && d.path === '/' && d.data ? cloudTake(d.data) : cloudPull());
+  });
+}
+async function cloudStart() {
+  const hex = listKey();
+  try { if (cloud.on || !cloudAllowed() || !authOk() || !hex || localStorage.getItem(CK_ON) !== '1') return; } catch (e) { return; }
+  cloud.on = true; cloudSay('');
+  cloud.id = toHex(await cloudSub(hex, 'aslm-partage-id'));
+  cloud.key = await crypto.subtle.importKey('raw', await cloudSub(hex, 'aslm-partage-cle'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  try { const b = JSON.parse(localStorage.getItem(CK_BASE)); if (b && b.id === cloud.id && b.base) Object.assign(cloud, { rev: b.rev, iv: b.iv, base: b.base }); } catch (e) {}
+  cloudListen(); await cloudRun(cloudPull);
+  if (view === 'reglages' && !cloudEditing()) render();
+}
+function cloudStop() {
+  if (cloud.es) cloud.es.close();
+  clearTimeout(cloud.t); clearTimeout(cloudRetry);
+  const d = document.getElementById('cloudAsk'); if (d) d.remove();
+  Object.assign(cloud, { on: false, key: null, id: '', rev: 0, iv: '', base: null, es: null, ask: false, deny: 0 }); cloudSay('');
+}
+const cloudWake = () => { if (!cloud.on) return; if (!cloud.es || cloud.es.readyState !== 1) cloudListen(); cloudRun(cloudPull); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cloud.on && cloud.st === 'envoi') { clearTimeout(cloud.t); cloudRun(cloudPush); } } else cloudWake(); });
+window.addEventListener('online', cloudWake);
+setInterval(() => { if (cloud.on && !document.hidden && cloud.es && cloud.es.readyState === 2) cloudWake(); }, 20000);
+
+// Deux versions differentes : c'est l'organisateur qui choisit. L'autre part dans un fichier de sauvegarde.
+function cloudAsk(m, done) {
+  const n = s => { const t = new Set((s.history || []).map(r => r.tour)).size; return `${(s.players || []).length} joueurs, ${t} tour${t > 1 ? 's' : ''} validé${t > 1 ? 's' : ''} ce soir`; };
+  const d = document.createElement('div'); d.className = 'ov'; d.id = 'cloudAsk'; d.style.zIndex = 90;
+  d.innerHTML = `<div class="ov-box stack" role="dialog" aria-modal="true" style="width:min(560px,100%)"><h2 style="margin:0">Quelle version garder ?</h2>
+    <p style="margin:0">${m.first ? 'Cet appareil et l’espace en ligne n’ont pas les mêmes joueurs ou les mêmes résultats.' : 'Des tours différents ont été validés sur deux appareils en même temps.'} Les soirées de la saison sont réunies dans les deux cas.</p>
+    <button class="btn primary" data-pick="online" style="flex-direction:column;gap:2px">☁️ Celle en ligne<small>${n(m.online)}</small></button>
+    <button class="btn" data-pick="here" style="flex-direction:column;gap:2px">📱 Celle de cet appareil<small>${n(m.here)}</small></button>
+    <p class="muted small" style="margin:0">L’autre version est enregistrée dans un fichier de sauvegarde, dans Téléchargements.</p></div>`;
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    const k = b.dataset.pick; d.remove();
+    try { download(`sauvegarde_aslm_beach_${today()}_version_non_gardee.json`, JSON.stringify(k === 'here' ? m.online : m.here, null, 1), 'application/json'); } catch (x) {}
+    done(m[k]);
+  });
+  document.body.appendChild(d);
+}
+async function cloudLink() {
+  if (!cloudAllowed()) return;
+  try { localStorage.setItem(CK_ON, '1'); } catch (e) { toast('Impossible sur ce navigateur.', true); return; }
+  await cloudStart(); render();
+  if (cloud.st === 'ok') toast('Appareil relié ☁️');
+}
+function cloudUnlink() {
+  if (!confirm('Ne plus relier cet appareil ?\nSes données restent ici, mais ne changeront plus avec les autres appareils.')) return;
+  try { localStorage.removeItem(CK_ON); localStorage.removeItem(CK_BASE); } catch (e) {}
+  cloudStop(); render(); toast('Appareil détaché');
+}
+
+// ---- comptes supplementaires (bureau) ----
+async function accountPut(id, body) {
+  const r = await cloudFetch(`${CLOUD_URL}/comptes/${id}.json?print=silent`, { method: 'PUT', body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('compte');
+}
+async function accountAdd() {
+  const u = $('#cptUser').value.trim(), p = $('#cptPass').value, p2 = $('#cptPass2').value;
+  if (!u || !p) { toast('Écris un identifiant et un mot de passe.', true); return; }
+  if (p !== p2) { toast('Les deux mots de passe sont différents.', true); return; }
+  if (p.length < 8 && !confirm('Ce mot de passe est court : quelqu’un pourrait le deviner et voir les noms des joueurs.\nCréer le compte quand même ?')) return;
+  try {
+    const id = await gateHash(u, p, 'ASLM-Beach&Salle-compte-id'), iv = crypto.getRandomValues(new Uint8Array(12));
+    const k = await crypto.subtle.importKey('raw', unHex(await gateHash(u, p, 'ASLM-Beach&Salle-compte-cle')), 'AES-GCM', false, ['encrypt']);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(listKey()));
+    await accountPut(id, { esp: cloud.id, iv: toHex(iv), ct: toHex(ct) });
+    const old = (state.comptes || []).filter(c => c.nom.toLowerCase() === u.toLowerCase() && c.id !== id);
+    for (const c of old) await accountPut(c.id, { esp: cloud.id }); // nouveau mot de passe : l'ancien ne marche plus
+    commit(() => { state.comptes = [...(state.comptes || []).filter(c => c.id !== id && !old.includes(c)), { id, nom: u }]; });
+    toast(`Compte « ${u} » prêt`);
+  } catch (e) { toast('Compte non créé : vérifie internet et réessaie.', true); }
+}
+async function accountDel(i) {
+  const c = (state.comptes || [])[i]; if (!c) return;
+  if (!confirm(`Supprimer le compte « ${c.nom} » ?\nPlus personne ne pourra se connecter avec. Les appareils déjà connectés le restent.`)) return;
+  try { await accountPut(c.id, { esp: cloud.id }); commit(() => { state.comptes = state.comptes.filter(x => x.id !== c.id); }); toast('Compte supprimé'); }
+  catch (e) { toast('Pas supprimé : vérifie internet et réessaie.', true); }
+}
+function cloudCard() {
+  if (!cloudAllowed()) return '';
+  const info = '<p class="small muted" style="margin:0">Joueurs, tours, résultats, chrono et saison sont les mêmes sur tous les appareils reliés. Tout est chiffré avant d’être envoyé. Sans internet, l’appli continue de marcher.</p>';
+  if (!cloud.on) return `<div class="card stack"><h2>La même chose sur tous mes appareils</h2>${info}<div><button class="btn primary" data-action="cloudOn">📱 Relier cet appareil</button></div></div>`;
+  const inp = (id, l, t, v) => `<div class="field"><label for="${id}">${l}</label><input type="${t}" id="${id}" value="${v}" autocomplete="${t === 'password' ? 'new-password' : 'off'}" autocapitalize="none" spellcheck="false"></div>`;
+  const list = (state.comptes || []).map((c, k) => `<div class="row between"><b>👥 ${esc(c.nom)}</b><button class="btn" data-action="cptDel" data-i="${k}">Supprimer</button></div>`).join('');
+  return `<div class="card stack"><h2>La même chose sur tous mes appareils</h2><p id="cloudLine" style="margin:0"><b>${cloudLine()}</b></p>${info}
+    <div><button class="btn" data-action="cloudOff">Ne plus relier cet appareil</button></div></div>
+    ${isMainAccount() ? `<div class="card stack"><h2>Compte du bureau</h2><p class="small muted" style="margin:0">Un autre identifiant pour les personnes qui t’aident. Elles voient et modifient la même soirée que toi. Pour changer le mot de passe, recrée le compte avec le même identifiant.</p>${list}
+    <div class="form-grid">${inp('cptUser', 'Identifiant', 'text', 'bureau')}${inp('cptPass', 'Mot de passe', 'password', '')}${inp('cptPass2', 'Encore une fois', 'password', '')}</div>
+    <div><button class="btn primary" data-action="cptAdd">Créer le compte</button></div></div>` : ''}`;
+}
+
 // Acces pour les tests automatiques
 window.BeachEngine = Engine;
 window.BeachApp = { get state() { return state; }, set state(s) { state = migrate(s); save(); render(); }, defaultState, examplePlayers, parseImport };
 
 render();
 unlockRoster();
+cloudStart();
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});</script>
 </body>

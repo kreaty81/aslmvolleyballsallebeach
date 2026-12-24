@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.3'; // a augmenter a chaque nouvelle version
+var APP_VERSION = '5.4'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
 // Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
 var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
@@ -490,8 +490,8 @@ nav button .ni{display:none}
   #cloudState:empty{display:none}
   .save-btn{margin:0;padding:9px 12px;font-size:13px}
   .nav-row nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:var(--bar);flex:none;flex-wrap:nowrap;gap:0;align-items:flex-start;padding:6px calc(3px + var(--sr)) 0 calc(3px + var(--sl));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -3px 14px rgba(16,30,60,.12);overflow:visible}
-  nav button,nav button:hover,nav button.active{flex:1 1 0;min-width:0;padding:0;background:none;box-shadow:none;opacity:1;border-radius:10px;font-size:11px;line-height:1.2;font-weight:600;color:var(--text);text-align:center;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-  nav button.active{color:var(--blue);font-weight:800}
+  nav button,nav button:hover,nav button.active{flex:1 1 auto;width:auto;min-width:0;padding:0 2px;background:none;box-shadow:none;opacity:1;border-radius:10px;font-size:10.5px;line-height:1.25;letter-spacing:-.15px;font-weight:600;color:var(--text);text-align:center;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  nav button.active{color:var(--blue)}
   nav button .lg{display:none}
   nav button .ni{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 4px;border-radius:50%;background:#0B4AA8;border:3px solid #FFD21F;color:#fff}
   nav button .ni svg{width:21px;height:21px;display:block}
@@ -505,8 +505,11 @@ nav button .ni{display:none}
   body.view-ecran .save-btn,body.view-ecran #cloudState{display:none}
   #main .row,#main .row>*,#main select{min-width:0;max-width:100%}
   body .fx-tmr .tmr-ctl{display:none}
+  /* heure : meme case blanche que les autres sur iPhone */
+  input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);text-align:left}
+  input[type=time]::-webkit-date-and-time-value{text-align:left}
 }
-@media (max-width:360px){nav button,nav button:hover,nav button.active{font-size:10px}}
+@media (max-width:360px){nav button,nav button:hover,nav button.active{font-size:9.5px;letter-spacing:-.3px;padding:0 1px}}
 /* telephone couche : barre moins haute */
 @media (max-width:800px) and (max-height:480px){
   :root{--bar:calc(54px + var(--sb))}

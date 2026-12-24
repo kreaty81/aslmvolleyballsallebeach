@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.2';
+var APP_VERSION = '6.3';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -3283,9 +3283,14 @@ function pageData() {
     if (!(c && c.validated && c.tour === a.tour)) hs.push([a.tour, a.terrain, a.players.map(shortName), b.players.map(shortName), a.result === b.result ? 'N' : a.result === 'Victoire' ? 'A' : 'B', a.pf != null && b.pf != null ? [a.pf, b.pf] : null]);
     i++;
   }
+  // tours prevus (16 au plus) : [tour, heure, [[code A, equipe A, code B, equipe B], ...], au repos]
+  const up = (pl && pl.rounds || []).filter(rd => !c || rd.tour > c.tour).slice(0, 16).map(rd => {
+    const cs = []; for (let t = 1; t <= rd.teams.length / 2; t++) { const [A, B] = rd.teams.filter(x => x.terrain === t); cs.push([A.code, A.players.map(shortName), B.code, B.players.map(shortName)]); }
+    return [rd.tour, hhmm(tourStart(rd.tour)), cs, (rd.bench || []).map(shortName)];
+  });
   const nxt = pl && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null, tm = state.timer || {};
   const d = { club: state.club || '', sub: state.subtitle || '', dur: timerDur(), tm: c && !c.validated ? (tm.end ? { end: tm.end } : tm.left != null ? { left: tm.left } : null) : null,
-    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs,
+    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs, up,
     rk: Engine.ranking(state, '', false).filter(r => r.s.m).map(r => [r.rank, ...nm(r.p.name), r.s.m, r.s.pts, fmtAvg(r.s.avg), r.s.sm ? fmtDiff(r.s) : '']) };
   // soiree terminee : le podium reste visible jusqu'a la prochaine
   const last = !c && !state.history.length && state.season[state.season.length - 1];

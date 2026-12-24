@@ -39,12 +39,27 @@ select{width:100%;padding:12px 40px 12px 12px;border:1.5px solid var(--line);bor
 .me .res.w{background:#178A4F;color:#fff}.me .res.l{background:#D62828;color:#fff}
 .me.new{animation:pop .7s ease-out 2}
 @keyframes pop{40%{transform:scale(1.03);box-shadow:0 0 0 5px #FFD21F}}
-.nx{background:var(--soft);border:0}.nx b{color:var(--blue)}
-@media (prefers-color-scheme:dark){.nx b{color:#7DB0FF}}
 .tabs{display:flex;gap:6px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:14px}
 .tabs button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-weight:700;cursor:pointer}
 .tabs button[aria-pressed=true]{background:#FFD21F;color:#14213D}
 h2{font-size:19px;margin:2px 2px 10px}
+/* meme presentation que l'Ecran de l'organisateur : rouge pendant le tour, bleu quand il est termine */
+.court{padding:0 0 8px;overflow:hidden}
+.court h3{margin:0 0 4px;padding:9px 14px;background:#0B4AA8;color:#fff;font-size:21px;font-weight:900;letter-spacing:.06em;display:flex;justify-content:space-between}
+.court.live{border:2px solid #D62828;animation:glow 1.6s ease-in-out infinite}
+.court.live h3{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:shine 2.4s linear infinite}
+.court.played{border:2px solid #D62828}.court.played h3{background:#D62828}
+@keyframes shine{from{background-position:100% 0}to{background-position:0% 0}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 2px #D62828,0 0 18px rgba(214,40,40,.55)}50%{box-shadow:0 0 0 2px #D62828,0 0 4px rgba(214,40,40,.15)}}
+.tm{display:flex;gap:12px;align-items:center;padding:7px 12px}
+.tm .code{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:23px;font-weight:900;background:#FFD21F;color:#14213D}
+.tm ul{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;font:700 21px/1.2 "Bahnschrift","Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-stretch:87.5%}
+.tm li{overflow-wrap:anywhere}
+.sx{display:inline-block;margin-right:.3em;vertical-align:.3em;font:900 10.5px/1 system-ui,sans-serif;padding:2px 3.5px;border-radius:3px;color:#fff;background:var(--boy)}.sx.F{background:var(--girl)}
+.tm .win{color:var(--green);flex:none;font-weight:800}
+.vs{margin:0;text-align:center;color:#D62828;font-weight:900;font-size:13px;letter-spacing:.3em}
+mark{background:#FFD21F;color:#14213D;border-radius:6px;padding:0 5px}
+.off{opacity:.65}.note{font-size:13px;margin:10px 0 0}
 .mt{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
 .mt:first-of-type{border-top:0}
 .mt div{flex:1;min-width:0}.mt p{margin:0;overflow-wrap:anywhere}
@@ -63,7 +78,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 <header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.2 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.3 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
@@ -122,10 +137,11 @@ const list = l => l.map(n => esc(n[0])).join(', ');
 const mates = p => list(p.c[p.s][1].filter(n => n[0] !== me));
 function names() {
   const s = new Set(); for (const rd of [data.cur, data.nxt]) if (rd) { rd.b.forEach(n => s.add(n[0])); rd.c.forEach(c => ['a', 'b'].forEach(k => c[k][1].forEach(n => s.add(n[0])))); }
+  planned().forEach(r => r[2].forEach(c => c[1].concat(c[3]).forEach(n => s.add(n))));
   (data.hs || []).forEach(h => h[2].concat(h[3]).forEach(n => s.add(n))); data.rk.forEach(r => s.add(r[1])); return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 function hero() {
-  const c = data.cur, p = spot(c), q = spot(data.nxt); let out = '';
+  const c = data.cur, p = spot(c); let out = '';
   if (me && c) {
     const k = JSON.stringify([me, c.t, p && !p.rest ? p.i : -1]), fresh = seen && seen !== k ? ' new' : ''; seen = k;
     if (p && !p.rest) {
@@ -133,8 +149,23 @@ function hero() {
       out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p><b>contre</b> ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>`;
     } else out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
   }
-  if (me && data.nxt) out += `<div class="card nx"><b>Ensuite, tour ${data.nxt.t}${data.nxt.h ? ' à ' + esc(data.nxt.h) : ''} :</b> ${q && !q.rest ? `terrain ${q.i + 1}, équipe ${esc(q.c[q.s][0])} avec ${mates(q)}, contre ${list(q.c[q.o][1])}` : q ? 'au repos' : 'pas prévu pour toi'}</div>`;
   return out;
+}
+// tours prevus ; une appli organisateur plus ancienne n'envoie que le tour suivant
+const planned = () => data.up || (data.nxt ? [[data.nxt.t, data.nxt.h, data.nxt.c.map(c => [c.a[0], c.a[1].map(n => n[0]), c.b[0], c.b[1].map(n => n[0])]), data.nxt.b.map(n => n[0])]] : []);
+const who = l => l.map(n => n === me ? `<mark>${esc(n)}</mark>` : esc(n)).join(', ');
+function coming() { // mes matchs a venir
+  const l = planned();
+  return `<div class="card"><h2>Mes matchs à venir</h2>${l.length ? l.map(([t, h, cs]) => {
+    const i = cs.findIndex(c => c[1].includes(me) || c[3].includes(me)), c = cs[i], a = c && c[1].includes(me);
+    return `<div class="mt${c ? '' : ' off'}"><div><p class="muted">Tour ${t}${h ? ' · ' + esc(h) : ''}</p>${c ? `<p>avec <b>${(a ? c[1] : c[3]).filter(n => n !== me).map(esc).join(', ')}</b></p><p>contre ${(a ? c[3] : c[1]).map(esc).join(', ')}</p>` : '<p>Au repos</p>'}</div>${c ? `<span class="r">Terrain ${i + 1}</span>` : ''}</div>`;
+  }).join('') + '<p class="muted note">Les équipes peuvent changer si quelqu’un arrive ou part.</p>' : '<p class="muted">Pas encore préparés. Ils s’afficheront ici tout seuls.</p>'}</div>`;
+}
+function courts() { // tous les terrains du tour en cours
+  const c = data.cur; if (!c) return '<div class="card c0"><p class="muted">Aucun tour en cours.</p></div>';
+  const row = (t, win) => `<div class="tm"><span class="code">${esc(t[0])}</span><ul>${t[1].map(n => `<li><span class="sx ${n[1]}">${n[1]}</span>${n[0] === me ? `<mark>${esc(n[0])}</mark>` : esc(n[0])}</li>`).join('')}</ul>${win ? '<span class="win">Gagné</span>' : ''}</div>`;
+  return `<h2>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</h2>` + c.c.map((x, i) => `<section class="card court${c.ok ? '' : x.r ? ' played' : ' live'}"><h3><span>TERRAIN ${i + 1}</span><span>${x.s ? x.s.join(' – ') : x.r === 'N' ? 'Match nul' : ''}</span></h3>${row(x.a, x.r === 'A')}<p class="vs">CONTRE</p>${row(x.b, x.r === 'B')}</section>`).join('')
+    + `<div class="card"><h2>Au repos (${c.b.length})</h2><p>${c.b.length ? who(c.b.map(n => n[0])) : 'Personne'}</p></div>`;
 }
 function mine() { // mes matchs deja joues, le dernier en premier
   const l = (data.hs || []).filter(h => h[2].includes(me) || h[3].includes(me)).reverse();
@@ -161,7 +192,7 @@ function draw() {
     body = `<div class="card c0"><h2>Les équipes arrivent bientôt</h2><p class="muted">Garde cette page ouverte, elle se met à jour toute seule.</p></div>${pod}`;
   } else {
     body = !me ? '<div class="card c0"><h2>Choisis ton prénom</h2><p class="muted">Tu verras ton terrain, ton équipe et tes matchs.</p></div>'
-      : hero() + `<div class="tabs"><button data-tab="matchs" aria-pressed="${tab === 'matchs'}">Mes matchs</button><button data-tab="rang" aria-pressed="${tab === 'rang'}">Classement</button></div>` + (tab === 'rang' ? ranking() : mine());
+      : hero() + `<div class="tabs"><button data-tab="matchs" aria-pressed="${tab === 'matchs'}">Mes matchs</button><button data-tab="terrains" aria-pressed="${tab === 'terrains'}">Terrains</button><button data-tab="rang" aria-pressed="${tab === 'rang'}">Classement</button></div>` + (tab === 'rang' ? ranking() : tab === 'terrains' ? courts() : coming() + mine());
   }
   const y = scrollY; $('#m').innerHTML = pick + body; scrollTo(0, y); clock();
 }

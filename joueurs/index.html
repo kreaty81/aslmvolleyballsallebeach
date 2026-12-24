@@ -60,6 +60,10 @@ h2{font-size:19px;margin:2px 2px 10px}
 .vs{margin:0;text-align:center;color:#D62828;font-weight:900;font-size:13px;letter-spacing:.3em}
 mark{background:#FFD21F;color:#14213D;border-radius:6px;padding:0 5px}
 .off{opacity:.65}.note{font-size:13px;margin:10px 0 0}
+.sc{border:2px solid #FFD21F}.sc p{margin:0 0 8px}.sc .bad{color:var(--red);font-weight:700}
+.fr{display:flex;gap:10px;align-items:flex-end}.fr>b{padding-bottom:12px}.fr label{flex:1;min-width:0;font-weight:700;font-size:14px}
+.fr input{display:block;width:100%;margin-top:3px;font:800 22px system-ui,sans-serif;text-align:center;padding:8px 4px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
+.bt{border:0;border-radius:12px;background:#0B4AA8;color:#fff;font-weight:800;padding:13px 16px;cursor:pointer;touch-action:manipulation}.bt.lite{background:var(--soft);color:var(--text);padding:10px 16px}.bt:disabled{opacity:.6}
 .mt{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
 .mt:first-of-type{border-top:0}
 .mt div{flex:1;min-width:0}.mt p{margin:0;overflow-wrap:anywhere}
@@ -78,13 +82,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 <header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.3 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.4 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
 const $ = q => document.querySelector(q), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 let code = '', id = '', key = null, at = 0, data = null, me = mem.get(K_ME), tab = 'matchs', gone = false, seen = '', busy = false;
+// score propose : prop = derniere proposition connue pour mon terrain ; draft = ce que je suis en train d'ecrire
+let prop = null, draft = ['', ''], edit = false, sending = false, late = false, note = '';
 const b64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const sha = (a, label) => { const b = new TextEncoder().encode(label), c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return crypto.subtle.digest('SHA-256', c); };
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -98,7 +104,7 @@ async function start() {
   try { data = JSON.parse(mem.get(K_LAST)); draw(); } catch (e) {}
   try {
     const s = b64(code);
-    key = await crypto.subtle.importKey('raw', await sha(s, 'cle'), 'AES-GCM', false, ['decrypt']);
+    key = await crypto.subtle.importKey('raw', await sha(s, 'cle'), 'AES-GCM', false, ['decrypt', 'encrypt']);
     id = hex(await sha(s, 'id'));
   } catch (e) { msg('Lien incomplet', 'Scanne à nouveau le QR code.'); return; }
   poll();
@@ -120,13 +126,49 @@ async function poll() {
         data = JSON.parse(t); at = d.at; gone = false; mem.set(K_LAST, t); draw();
       }
     }
+    await propGet();
     $('#net').classList.remove('on');
   } catch (e) { $('#net').classList.add('on'); }
-  busy = false;
+  busy = false; if (late) draw();
 }
 setInterval(poll, 8000);
 document.addEventListener('visibilitychange', poll); window.addEventListener('online', poll); window.addEventListener('hashchange', start);
 
+const half = (a, b) => Array.isArray(a) && a.filter(n => b.includes(n)).length * 2 >= b.length;
+const myCourt = () => { const c = data && data.cur, p = me && c && !c.ok ? spot(c) : null; return data && data.sc && p && !p.rest && !p.c.r ? p : null; };
+async function propGet() { // quelqu'un de mon terrain a-t-il deja envoye le score ?
+  const p = myCourt(), was = JSON.stringify(prop); if (!p) { prop = null; return; }
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); let d;
+  try { const r = await fetch(`${URL_BASE}/scores/${id}/t${p.i + 1}.json`, { cache: 'no-store', signal: c.signal }); d = r.ok ? await r.json() : null; } finally { clearTimeout(t); }
+  let n = null;
+  if (d && d.ct && Date.now() - d.at < 6 * 3600000) try {
+    const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(d.iv) }, key, b64(d.ct)))), nm = k => p.c[k][1].map(x => x[0]);
+    if (o.t === data.cur.t && o.c === p.i + 1 && half(o.a, nm('a')) && half(o.b, nm('b'))) n = { at: d.at, s: o.s, by: o.by };
+  } catch (e) {}
+  prop = n; if (JSON.stringify(prop) !== was) { edit = false; draw(); }
+}
+const b64out = u => btoa(String.fromCharCode(...u));
+async function send() {
+  const p = myCourt(); if (!p || sending) return;
+  const v = draft.map(x => /^\d{1,2}$/.test(String(x).trim()) ? Number(x) : NaN);
+  if (v.some(x => !Number.isFinite(x))) { note = 'Mets un nombre pour chaque équipe.'; draw(); return; }
+  sending = true; note = ''; draw();
+  try {
+    const nm = k => p.c[k][1].map(x => x[0]), iv = crypto.getRandomValues(new Uint8Array(12));
+    const o = { t: data.cur.t, c: p.i + 1, s: p.s === 'a' ? v : [v[1], v[0]], by: me, a: nm('a'), b: nm('b') };
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o))));
+    const r = await fetch(`${URL_BASE}/scores/${id}/t${p.i + 1}.json`, { method: 'PUT', body: JSON.stringify({ at: { '.sv': 'timestamp' }, iv: b64out(iv), ct: b64out(ct) }) });
+    if (!r.ok) throw 0; edit = false; draft = ['', '']; await propGet();
+  } catch (e) { note = 'Pas envoyé. Attends quelques secondes et réessaie.'; }
+  sending = false; draw();
+}
+function scoreBox(p) {
+  if (!myCourt()) return '';
+  const no = prop && data.no && data.no[p.i + 1] === prop.at, us = prop && (p.s === 'a' ? prop.s : prop.s.slice().reverse()).join(' – ');
+  if (prop && !no && !edit) return `<div class="card sc"><p><b>📩 Score envoyé${prop.by === me ? '' : ' par ' + esc(prop.by)} : ${us}</b></p><p class="muted">Il comptera quand l’organisateur l’aura validé.</p><button type="button" class="bt lite" data-edit>Corriger</button></div>`;
+  const f = (k, l) => `<label>${l}<input type="number" inputmode="numeric" min="0" max="99" data-k="${k}" value="${esc(draft[k])}"></label>`;
+  return `<form class="card sc" id="sf"><p><b>Match fini ? Envoie le score</b></p>${no ? '<p class="bad">Score refusé par l’organisateur. Vérifie et renvoie-le.</p>' : ''}<div class="fr">${f(0, 'Nous')}<b>–</b>${f(1, 'Eux')}<button class="bt" ${sending ? 'disabled' : ''}>${sending ? 'Envoi…' : 'Envoyer'}</button></div>${note ? `<p class="bad">${esc(note)}</p>` : ''}</form>`;
+}
 function msg(t, p) { $('#m').innerHTML = `<div class="card c0"><h2>${esc(t)}</h2><p class="muted">${esc(p)}</p></div>`; $('#clock').textContent = ''; }
 const spot = rd => { // ou est-ce que je joue ?
   if (!rd) return null;
@@ -146,7 +188,7 @@ function hero() {
     const k = JSON.stringify([me, c.t, p && !p.rest ? p.i : -1]), fresh = seen && seen !== k ? ' new' : ''; seen = k;
     if (p && !p.rest) {
       const r = p.c.r, win = r && r !== 'N' && (r === 'A') === (p.s === 'a'), sc = p.c.s ? ` ${p.s === 'a' ? p.c.s.join(' – ') : p.c.s.slice().reverse().join(' – ')}` : '';
-      out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p><b>contre</b> ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>`;
+      out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p><b>contre</b> ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>` + scoreBox(p);
     } else out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
   }
   return out;
@@ -184,7 +226,7 @@ function draw() {
   if (gone) { data = null; mem.set(K_LAST, ''); msg('Page fermée', 'Ce lien ne marche plus pour le moment. Demande le QR code à un organisateur.'); return; }
   if (!data) return;
   $('#club').textContent = data.club || 'Tournoi ASLM';
-  const a = document.activeElement; if (a && a.id === 'who') return; // menu ouvert : on ne le referme pas
+  const a = document.activeElement; if (a && (a.id === 'who' || a.closest('#sf input'))) { late = true; return; } late = false; // menu ouvert : on ne le referme pas
   const ns = names(), pick = ns.length ? `<div class="card"><label class="who" for="who">Je suis</label><select id="who"><option value="">Choisis ton prénom…</option>${me && !ns.includes(me) ? `<option selected value="${esc(me)}">${esc(me)}</option>` : ''}${ns.map(n => `<option value="${esc(n)}" ${n === me ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : '';
   let body = '';
   if (!data.cur && !data.nxt && !data.rk.length) {
@@ -203,9 +245,11 @@ function clock() {
   el.textContent = left ? f(left) : 'Terminé'; el.className = !left ? 'end' : t.end ? (left <= 60 ? 'soon' : 'run') : '';
 }
 setInterval(clock, 500);
-document.addEventListener('change', e => { if (e.target.id === 'who') { me = e.target.value; mem.set(K_ME, me); seen = ''; e.target.blur(); draw(); } });
+document.addEventListener('change', e => { if (e.target.id === 'who') { me = e.target.value; mem.set(K_ME, me); seen = ''; prop = null; draft = ['', '']; edit = false; note = ''; e.target.blur(); draw(); poll(); } });
 document.addEventListener('focusout', e => { if (e.target.id === 'who') setTimeout(draw, 0); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } });
+document.addEventListener('input', e => { if (e.target.dataset.k) draft[e.target.dataset.k] = e.target.value; });
+document.addEventListener('submit', e => { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); send(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { edit = true; draw(); return; }  const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } });
 start();
 </script>
 </body>

@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.3';
+var APP_VERSION = '6.4';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -474,6 +474,14 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
    Tout vaut 0 sur PC. Minimum de 20px sur un iPhone quand l'appli est ouverte par son icone. */
 :root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 @supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--sb:max(20px,env(safe-area-inset-bottom,0px))}}}
+/* Score propose par un joueur : a valider par l'organisateur */
+.prop{margin:0 14px 12px;padding:10px 12px;border:2px solid #FFD21F;border-radius:12px;background:#FFF8DC;color:#14213D}
+.prop p{margin:0 0 8px;font-weight:700}
+.prop .row{gap:8px;align-items:center}
+.prop input{width:58px;font-size:20px;font-weight:800;text-align:center;padding:6px;border:2px solid #0B4AA8;border-radius:10px;background:#fff;color:#14213D}
+.prop .btn{padding:8px 12px}
+#nav button[data-n]{position:relative}
+#nav button[data-n]::before{content:attr(data-n);position:absolute;top:2px;right:6px;z-index:2;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#D62828;color:#fff;font:800 13px/20px system-ui,sans-serif;text-align:center}
 /* Page des joueurs : QR code */
 .qr{display:block;width:100%;height:auto;border-radius:8px}
 .pg-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -1631,6 +1639,7 @@ function courtCard(c, t, big) {
       <b>–</b>
       <input type="number" inputmode="numeric" min="0" max="99" data-score="${t}" data-side="1" value="${sc && Number.isFinite(sc[1]) ? sc[1] : ''}" ${dis} aria-label="Score équipe ${esc(B.code)}" placeholder="${esc(B.code)}">
       ${state.settings.criterion === 'Ecart' ? '' : '<small class="muted">facultatif</small>'}</div>`;
+  const pr = big ? '' : propBox(c, t, A, B);
   const meta = x => big ? '' : `<div class="team meta" style="padding-top:0">Niveau ${teamLv(x)} · ${x.girls} fille${x.girls > 1 ? 's' : ''}</div>`;
   return `
   <article class="court${!c.validated && !big ? (r ? ' played' : ' live') : ''}">
@@ -1638,7 +1647,7 @@ function courtCard(c, t, big) {
     <div class="team big"><div class="code">${esc(A.code)}</div><ul>${A.players.map(n => playerTag(n, true, swap)).join('')}</ul></div>${meta(A)}
     <div class="vs">contre</div>
     <div class="team big t2"><div class="code">${esc(B.code)}</div><ul>${B.players.map(n => playerTag(n, true, swap)).join('')}</ul></div>${meta(B)}
-    ${seg}
+    ${pr}${seg}
   </article>`;
 }
 
@@ -2439,7 +2448,7 @@ function render() {
   // hauteur disponible sous la barre des onglets (Ecran hors plein ecran)
   const nb = document.querySelector('.nav-band');
   document.body.style.setProperty('--fxh', view === 'ecran' && nb ? (window.innerHeight - (window.matchMedia('(max-width:800px)').matches ? nb.offsetHeight + $('#nav').offsetHeight : 0)) + 'px' : '100vh');
-  renderHeader();
+  renderHeader(); propBadge();
   const views = { tour: renderTour, joueurs: renderPlayers, classement: renderRanking, historique: renderHistory, ecran: renderScreen, reglages: renderSettings };
   if (!views[view]) view = 'tour';
   const warn = storageOk ? '' : '<div class="warn">Ce navigateur bloque l’enregistrement automatique. Pense à exporter une sauvegarde depuis Réglages.</div>';
@@ -2879,6 +2888,8 @@ $('#main').addEventListener('click', e => {
     case 'logout': cloudStop(); authLogout(); break;
     case 'cloudOn': cloudLink(); break;
     case 'pageOn': pageOn(); break;
+    case 'propOk': propSet(b.dataset.t, true); break;
+    case 'propNo': propSet(b.dataset.t, false); break;
     case 'pageOff': pageOff(); break;
     case 'pageNew': pageNew(); break;
     case 'pageCopy': pageCopy(); break;
@@ -2991,6 +3002,7 @@ $('#main').addEventListener('change', e => {
 });
 
 $('#main').addEventListener('input', e => {
+  if (e.target.dataset.prop) { const t = e.target.dataset.prop, p = prop.list[t]; if (p) (p.edit = p.edit || p.s.slice())[Number(e.target.dataset.side)] = e.target.value; return; }
   if (e.target.id === 'playerFilter') {
     ui.playerFilter = e.target.value;
     const pos = e.target.selectionStart;
@@ -3263,7 +3275,7 @@ const PAGE_URL = 'https://kreaty81.github.io/aslmvolleyballsallebeach/joueurs/';
 async function pageKeys(no) {
   const s = new Uint8Array(await cloudSub(listKey(), 'aslm-joueurs-' + (no || 0))).slice(0, 16), hex = toHex(s);
   return { link: PAGE_URL + '#' + bytes64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), id: toHex(await cloudSub(hex, 'id')),
-    key: await crypto.subtle.importKey('raw', await cloudSub(hex, 'cle'), 'AES-GCM', false, ['encrypt']) };
+    key: await crypto.subtle.importKey('raw', await cloudSub(hex, 'cle'), 'AES-GCM', false, ['encrypt', 'decrypt']) };
 }
 function pageData() {
   SN = null;
@@ -3290,7 +3302,7 @@ function pageData() {
   });
   const nxt = pl && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null, tm = state.timer || {};
   const d = { club: state.club || '', sub: state.subtitle || '', dur: timerDur(), tm: c && !c.validated ? (tm.end ? { end: tm.end } : tm.left != null ? { left: tm.left } : null) : null,
-    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs, up,
+    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs, up, sc: 1, no: c && c.prop || {},
     rk: Engine.ranking(state, '', false).filter(r => r.s.m).map(r => [r.rank, ...nm(r.p.name), r.s.m, r.s.pts, fmtAvg(r.s.avg), r.s.sm ? fmtDiff(r.s) : '']) };
   // soiree terminee : le podium reste visible jusqu'a la prochaine
   const last = !c && !state.history.length && state.season[state.season.length - 1];
@@ -3311,6 +3323,56 @@ async function pageClear(no) {
   const k = await pageKeys(no), r = await cloudFetch(`${CLOUD_URL}/joueurs/${k.id}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ esp: cloud.id }) });
   if (!r.ok) throw new Error('page');
 }
+// ---- scores proposes par les joueurs : rien ne compte tant que l'organisateur (Kreaty) n'a pas valide ----
+// prop.list = { terrain: { at, s: [score A, score B], by } } ; c.prop[terrain] = numero de la derniere proposition refusee
+const prop = { list: {}, seen: {}, busy: false, wait: false };
+const half = (a, b) => Array.isArray(a) && a.filter(n => b.includes(n)).length * 2 >= b.length;
+function propPending(c, t) {
+  const p = prop.list[t]; if (!p || !c || c.validated || !isMainAccount() || c.results[t] || (c.prop || {})[t] === p.at || p.tour !== c.tour) return null;
+  const [A, B] = c.teams.filter(x => x.terrain === Number(t)); // memes equipes (un remplacement ne gene pas)
+  return A && B && half(p.a, A.players.map(shortName)) && half(p.b, B.players.map(shortName)) ? p : null;
+}
+function propBadge() {
+  const c = state.current; let n = 0; if (c && c.teams) for (let t = 1; t <= c.teams.length / 2; t++) if (propPending(c, t)) n++;
+  const b = $('#nav button[data-view=tour]'); if (b) { if (n) b.dataset.n = n; else delete b.dataset.n; }
+}
+function propBox(c, t, A, B) {
+  const p = propPending(c, t); if (!p) return '';
+  const v = p.edit || p.s, f = (k, X) => `<input type="number" inputmode="numeric" min="0" max="99" data-prop="${t}" data-side="${k}" value="${esc(v[k])}" aria-label="Score équipe ${esc(X.code)}">`;
+  return `<div class="prop"><p>📩 ${esc(p.by)} propose ce score :</p><div class="row"><b>${esc(A.code)}</b>${f(0, A)}<b>–</b>${f(1, B)}<b>${esc(B.code)}</b><button class="btn primary" data-action="propOk" data-t="${t}">✓ Valider</button><button class="btn" data-action="propNo" data-t="${t}">✕ Refuser</button></div></div>`;
+}
+function propSet(t, ok) {
+  const c = state.current, p = propPending(c, t); if (!p) return;
+  if (!ok) { commit(() => { c.prop = { ...(c.prop || {}), [t]: p.at }; }); toast(`Terrain ${t} : score refusé`); return; }
+  const s = (p.edit || p.s).map(x => String(x).trim() === '' ? NaN : Number(x));
+  if (!s.every(x => Number.isInteger(x) && x >= 0 && x <= 99)) { toast('Score incomplet : mets un nombre pour chaque équipe.', true); return; }
+  commit(() => { c.scores = { ...(c.scores || {}), [t]: s }; c.results[t] = s[0] > s[1] ? 'A' : s[0] < s[1] ? 'B' : 'N'; });
+  toast(`Terrain ${t} : ${s.join(' – ')} validé`);
+}
+async function propPoll() {
+  const c = state.current, typing = document.activeElement && document.activeElement.closest('.prop, .score-row, td, #gate');
+  if (prop.wait && !typing) { prop.wait = false; if (view === 'tour') render(); }
+  if (prop.busy || !cloudAllowed() || !cloud.on || !state.page || !listKey() || !isMainAccount() || document.hidden || !c || c.validated) return;
+  prop.busy = true;
+  try {
+    const k = await pageKeys(state.pageNo), r = await cloudFetch(`${CLOUD_URL}/scores/${k.id}.json`), d = r.ok ? await r.json() : null; let neuf = 0;
+    for (const [m, v] of Object.entries(d || {})) {
+      const t = m.slice(1); if (!v || !v.ct || (prop.seen[t] || 0) === v.at || Date.now() - v.at > 6 * 3600000) continue;
+      prop.seen[t] = v.at; delete prop.list[t];
+      try {
+        const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(v.iv) }, k.key, b64Bytes(v.ct))));
+        if (Array.isArray(o.s) && o.s.length === 2 && o.s.every(x => Number.isInteger(x) && x >= 0 && x <= 99) && String(o.c) === t)
+          prop.list[t] = { at: v.at, s: o.s, by: String(o.by || 'Un joueur').slice(0, 30), tour: o.t, a: o.a, b: o.b };
+      } catch (e) {}
+      if (propPending(state.current, t)) { neuf++; if (!document.body.classList.contains('fs')) toast(`📩 Terrain ${t} : ${prop.list[t].by} propose ${o2(prop.list[t].s)}`); }
+    }
+    propBadge();
+    if (neuf && view === 'tour') { if (typing) prop.wait = true; else render(); }
+  } catch (e) {}
+  prop.busy = false;
+}
+const o2 = s => s.join(' – ');
+setInterval(propPoll, 7000);
 // lien de la page (calcule une fois, puis garde)
 let pageMem = { k: '', link: '' };
 function pageLink() {
@@ -3336,7 +3398,7 @@ function pageCopy() {
 }
 function pageCard() {
   if (!cloudAllowed()) return '';
-  const link = pageLink(), info = '<p class="small muted" style="margin:0">Les joueurs scannent le QR code et suivent la soirée sur leur téléphone : leur terrain, le tour suivant et le classement. Sans mot de passe, sans rien pouvoir modifier. Seuls les prénoms sont montrés, à ceux qui ont le lien.</p>';
+  const link = pageLink(), info = '<p class="small muted" style="margin:0">Les joueurs scannent le QR code et suivent la soirée sur leur téléphone : leur terrain, le tour suivant et le classement. Sans mot de passe. Ils peuvent proposer le score de leur match : il ne compte que si tu le valides dans Tour en cours. Seuls les prénoms sont montrés, à ceux qui ont le lien.</p>';
   const body = !cloud.on ? '<p style="margin:0"><b>Relie d’abord cet appareil</b> (juste au-dessus).</p>'
     : !state.page ? '<div><button class="btn primary" data-action="pageOn">📱 Activer la page des joueurs</button></div>'
     : `<div class="pg-row">${link ? `<button class="pg-qr" data-action="pageQr" title="Afficher en grand">${qrSvg(link)}</button>` : ''}<div class="stack" style="min-width:0;flex:1"><a class="pg-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>

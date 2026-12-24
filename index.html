@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B4AA8">
-<title>ASLM Beach&amp;Salle</title>
+<title>Tournoi ASLM</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ASLM Beach&amp;Salle">
+<meta name="apple-mobile-web-app-title" content="Tournoi ASLM">
 
+<meta name="author" content="MGI">
+<meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
+var APP_VERSION = '5.0'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
 // Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
 var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
@@ -179,6 +182,9 @@ main{min-width:0}
 .tabs button{border:0;background:transparent;border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:600;color:var(--muted)}
 .tabs button.on{background:var(--card);color:var(--blue);box-shadow:var(--shadow)}
 .table-wrap{overflow-x:auto;max-width:100%}
+.copyr{text-align:center;font-size:12px;line-height:1.5;color:var(--muted);padding:6px 16px 22px}
+body.view-ecran .copyr,body.fs .copyr{display:none}
+#gate .g-copy{margin:4px 0 0;text-align:center;font-size:12px;line-height:1.5;color:#5b6b84}
 .stat b.sz-name{font-size:18px;line-height:1.25;color:var(--blue)}
 .sz-med{white-space:nowrap}
 .sz-ev{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
@@ -657,13 +663,14 @@ body.tmr-soon .fx-next{display:block}
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="g-title">
   <form id="gateForm" autocomplete="on">
     <img class="g-logo" id="gateLogo" alt="">
-    <h1 id="g-title">ASLM Beach&amp;Salle</h1>
+    <h1 id="g-title">Tournoi ASLM</h1>
     <p class="g-sub">Accès réservé aux organisateurs</p>
     <label>Identifiant<input type="text" id="gateUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>Mot de passe<input type="password" id="gatePass" name="password" autocomplete="current-password" required></label>
     <label class="g-keep"><input type="checkbox" id="gateKeep" checked> Rester connecté sur cet appareil</label>
     <button type="submit" id="gateBtn">Se connecter</button>
     <p class="g-err" id="gateErr" role="alert"></p>
+    <p class="g-copy">© 2026 MGI · Version <span class="ver"></span><br>Logiciel créé par MGI · Tous droits réservés</p>
   </form>
 </div>
 <script>
@@ -742,6 +749,8 @@ function authLogout() {
   </div>
 </div>
 <main id="main"></main>
+<footer class="copyr no-print">Tournoi ASLM · Version <span class="ver"></span> · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<script>document.querySelectorAll('.ver').forEach(function (e) { e.textContent = APP_VERSION; });</script>
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileBackup" accept=".json,application/json" hidden>
@@ -1898,7 +1907,7 @@ function seasonMessage() {
   const evs = seasonEvenings(), rows = seasonRanking(''), medal = ['🥇', '🥈', '🥉'], avg = state.settings.seasonCrit === 'Moyenne';
   const sc = r => avg ? `${fmtAvg(r.avg)} pts/match (${r.e} soirée${r.e > 1 ? 's' : ''})` : `${r.pts} pts (${r.e} soirée${r.e > 1 ? 's' : ''})`;
   const top = x => x.filter(r => r.rank && r.rank <= 3);
-  const lines = ['🏐 *ASLM Beach&Salle – Classement de la saison*', `📅 ${evs.length} soirée${evs.length > 1 ? 's' : ''} · ${rows.length} joueurs · ${evs.reduce((s, e) => s + e.matches, 0)} matchs`, '', '🏆 *Podium de la saison*'];
+  const lines = ['🏐 *Tournoi ASLM – Classement de la saison*', `📅 ${evs.length} soirée${evs.length > 1 ? 's' : ''} · ${rows.length} joueurs · ${evs.reduce((s, e) => s + e.matches, 0)} matchs`, '', '🏆 *Podium de la saison*'];
   top(rows).forEach(r => lines.push(`${medal[r.rank - 1]} ${r.name} – ${sc(r)}`));
   for (const [sex, t] of [['Fille', '👩 *Filles*'], ['Garcon', '👨 *Garçons*']]) { const g = top(seasonRanking(sex)); if (g.length) lines.push('', `${t} : ` + g.map(r => `${medal[r.rank - 1]} ${r.name}`).join(' · ')); }
   return lines.join('\n');
@@ -2546,7 +2555,7 @@ function resultsMessage() {
   const top = tab => Engine.ranking(state, tab, false).filter(r => r.s.m > 0 && r.rank <= 3);
   const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const Z = state.settings.teamSize || 4;
-  const lines = [`🏐 *ASLM Beach&Salle – Compétition ${Z}x${Z}*`, `📅 ${date} · ${tours} tour${tours > 1 ? 's' : ''} · ${played} joueurs · ${matches} matchs`, '', '🏆 *Podium général*'];
+  const lines = [`🏐 *Tournoi ASLM – Compétition ${Z}x${Z}*`, `📅 ${date} · ${tours} tour${tours > 1 ? 's' : ''} · ${played} joueurs · ${matches} matchs`, '', '🏆 *Podium général*'];
   top('').forEach(r => lines.push(`${medal[r.rank - 1]} ${r.p.name} – ${score(r)}`));
   const short = (tab, title) => { const t = top(tab); if (t.length) lines.push('', `${title} : ` + t.map(r => `${medal[r.rank - 1]} ${r.p.name}`).join(' · ')); };
   short('Fille', '👩 *Filles*'); short('Garcon', '👨 *Garçons*');

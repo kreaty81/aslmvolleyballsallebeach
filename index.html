@@ -14,7 +14,9 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.4'; // a augmenter a chaque nouvelle version
+var APP_VERSION = '5.5';
+var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
+var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
 // Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
 var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
@@ -35,7 +37,10 @@ html.locked #gate { display: flex; position: fixed; inset: 0; z-index: 9999; ali
 #gate p.g-sub { margin: -6px 0 4px; text-align: center; color: #5b6478; font-size: 14px; }
 #gate label { font-weight: 600; font-size: 14px; color: #1D2433; display: flex; flex-direction: column; gap: 5px; }
 #gate input[type=text], #gate input[type=password] { font: inherit; font-size: 17px; padding: 11px 12px; border: 1.5px solid #c9d1e3; border-radius: 10px; }
-#gate input:focus { outline: 3px solid #FFD21F; border-color: #0b2a78; }
+#gate select { font: inherit; font-size: 17px; color: #1D2433; padding: 11px 40px 11px 12px; margin-top: -7px; border: 1.5px solid #c9d1e3; border-radius: 10px; -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%230b2a78' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 1.500 7 7l5.500-5.500'/%3E%3C/svg%3E") no-repeat right 14px center; }
+#gate #gateUser[hidden] { display: none; }
+#gate select:focus, #gate input:focus { outline: 3px solid #FFD21F; border-color: #0b2a78; }
 #gate .g-keep { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
 #gate .g-keep input { width: 18px; height: 18px; }
 #gate button { font: inherit; font-size: 17px; font-weight: 700; padding: 12px; border: 0; border-radius: 10px; background: #FFD21F; color: #0b2a78; cursor: pointer; }
@@ -734,7 +739,9 @@ body.tmr-soon .fx-next{display:block}
     <img class="g-logo" id="gateLogo" alt="">
     <h1 id="g-title">Tournoi ASLM</h1>
     <p class="g-sub">Accès réservé aux organisateurs</p>
-    <label>Identifiant<input type="text" id="gateUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label for="gateWho">Identifiant</label>
+    <select id="gateWho"></select>
+    <input type="text" id="gateUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Écris ton identifiant" aria-label="Identifiant" hidden>
     <label>Mot de passe<input type="password" id="gatePass" name="password" autocomplete="current-password" required></label>
     <label class="g-keep"><input type="checkbox" id="gateKeep" checked> Rester connecté sur cet appareil</label>
     <button type="submit" id="gateBtn">Se connecter</button>
@@ -752,6 +759,27 @@ body.tmr-soon .fx-next{display:block}
     return Array.from(new Uint8Array(bits)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
   window.gateHash = hashOf;
+  // Menu des noms : le dernier utilise sur cet appareil, le bureau, puis « Autre… » pour ecrire soi-meme
+  var who = document.getElementById('gateWho'), usr = document.getElementById('gateUser');
+  var same = function (a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); };
+  window.gateMenu = function () {
+    var last = ''; try { last = localStorage.getItem(LAST_KEY) || ''; } catch (e) {}
+    var names = BUREAU.slice(); if (last && !names.some(function (n) { return same(n, last); })) names.unshift(last);
+    who.textContent = ''; who.add(new Option('Choisis ton nom…', ''));
+    names.forEach(function (n) { who.add(new Option(n, n)); }); who.add(new Option('Autre…', '*'));
+    usr.value = last; sync();
+  };
+  function sync() { // le menu suit ce qui est ecrit (ou rempli par le telephone) dans la case
+    var o = Array.from(who.options).find(function (o) { return o.value !== '*' && same(o.value, usr.value); });
+    if (o) { who.value = o.value; usr.hidden = true; } else { who.value = '*'; usr.hidden = false; }
+  }
+  who.addEventListener('change', function () {
+    err.textContent = '';
+    if (who.value === '*') { usr.value = ''; usr.hidden = false; usr.focus(); }
+    else { usr.value = who.value; usr.hidden = true; if (who.value) document.getElementById('gatePass').focus(); }
+  });
+  usr.addEventListener('change', function () { if (usr.value.trim()) sync(); });
+  gateMenu();
   var unhex = function (t) { return Uint8Array.from(t.match(/../g), function (x) { return parseInt(x, 16); }); };
   // Compte supplementaire : son mot de passe ouvre une copie chiffree de la cle, gardee en ligne. Rend la cle, ou null.
   async function accountKey(u, p) {
@@ -764,7 +792,9 @@ body.tmr-soon .fx-next{display:block}
     return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unhex(d.iv) }, k, unhex(d.ct)));
   }
   f.addEventListener('submit', async function (e) {
-    e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Vérification…';
+    e.preventDefault(); err.textContent = '';
+    if (!usr.value.trim()) { err.textContent = who.value === '*' ? 'Écris ton identifiant.' : 'Choisis ton nom dans la liste.'; return; }
+    btn.disabled = true; btn.textContent = 'Vérification…';
     try {
       var u = document.getElementById('gateUser').value, p = document.getElementById('gatePass').value;
       var h = await hashOf(u, p);
@@ -776,6 +806,7 @@ body.tmr-soon .fx-next{display:block}
         try {
           var st = document.getElementById('gateKeep').checked ? localStorage : sessionStorage;
           st.setItem(AUTH_KEY, AUTH_HASH); st.setItem(LIST_KEY, lk);
+          if (st === localStorage) st.setItem(LAST_KEY, u.trim()); // propose la prochaine fois (jamais le mot de passe)
           if (main) localStorage.removeItem(ACCOUNT_KEY);
           else { localStorage.setItem(ACCOUNT_KEY, u.trim()); localStorage.setItem('aslm-beach-app-v1-partage', '1'); } // relie tout de suite
         } catch (x) {}
@@ -792,12 +823,12 @@ body.tmr-soon .fx-next{display:block}
   });
   // deconnexion depuis une autre fenetre (ex. Ecran) : on verrouille aussi celle-ci
   window.addEventListener('storage', function (e) { if (e.key === AUTH_KEY && !authOk()) document.documentElement.classList.add('locked'); });
-  if (!authOk()) setTimeout(function () { var u = document.getElementById('gateUser'); if (u) u.focus(); }, 50);
+  if (!authOk()) setTimeout(function () { (usr.value ? document.getElementById('gatePass') : who).focus(); }, 50);
 })();
 function authLogout() {
   try { [localStorage, sessionStorage].forEach(function (st) { st.removeItem(AUTH_KEY); st.removeItem(LIST_KEY); st.removeItem(ACCOUNT_KEY); }); } catch (e) {}
   document.documentElement.classList.add('locked');
-  var u = document.getElementById('gateUser'); if (u) { u.value = ''; u.focus(); }
+  document.getElementById('gatePass').value = ''; gateMenu();
 }
 </script>
 <div class="top nav-band">
@@ -3149,7 +3180,7 @@ function cloudCard() {
   return `<div class="card stack"><h2>La même chose sur tous mes appareils</h2><p id="cloudLine" style="margin:0"><b>${cloudLine()}</b></p>${info}
     <div><button class="btn" data-action="cloudOff">Ne plus relier cet appareil</button></div></div>
     ${isMainAccount() ? `<div class="card stack"><h2>Comptes du bureau</h2><p class="small muted" style="margin:0">Pour les personnes qui t’aident : elles voient et modifient la même soirée que toi. Écris un prénom, ou plusieurs séparés par des virgules (même mot de passe pour tous). Pour changer un mot de passe, recrée le compte avec le même prénom.</p>${list}
-    <div class="form-grid">${inp('cptUser', 'Prénom(s)', 'text', '')}${inp('cptPass', 'Mot de passe', 'password', '')}${inp('cptPass2', 'Encore une fois', 'password', '')}</div>
+    <div class="form-grid">${inp('cptUser', 'Prénom(s)', 'text', esc(BUREAU.filter(n => !(state.comptes || []).some(c => c.nom.toLowerCase() === n.toLowerCase())).join(', ')))}${inp('cptPass', 'Mot de passe', 'password', '')}${inp('cptPass2', 'Encore une fois', 'password', '')}</div>
     <div><button class="btn primary" data-action="cptAdd">Créer</button></div></div>` : ''}`;
 }
 

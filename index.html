@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.4';
+var APP_VERSION = '6.5';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -413,6 +413,8 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .fx-team li{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(6.2vh * var(--k, 1));font-family:var(--nf);font-stretch:var(--nst);font-weight:var(--nw);line-height:1.1}
 .fx-vs{font-size:2.4vh;color:#D62828;font-weight:900}
 .fx-pause{align-self:center;font-size:1.8vh}
+.fx-ud{display:flex;flex-direction:column;gap:.5vh;align-self:center;margin-right:-.6vw}.fx-ud .btn{font-size:1.9vh;line-height:1;padding:.75vh 1.5vh;min-height:0;background:var(--yellow,#FFD21F);color:#14213D;font-weight:900}
+.fx.has-qr .fx-head .btn{padding-left:8px;padding-right:8px}.fx.has-qr .fx-head .fx-ud .btn{padding:.75vh 1.5vh}
 .fx-scroll.manual{overflow-y:auto}
 .fx-scroll{cursor:pointer}
 .fx-body{grid-template-columns:minmax(0,1fr) 15vw;gap:1vw}
@@ -475,9 +477,10 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 :root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 @supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--sb:max(20px,env(safe-area-inset-bottom,0px))}}}
 /* Score propose par un joueur : a valider par l'organisateur */
-.prop{margin:0 14px 12px;padding:10px 12px;border:2px solid #FFD21F;border-radius:12px;background:#FFF8DC;color:#14213D}
+.prop{margin:0 14px 12px;padding:10px 12px;border:2px solid #FFD21F;border-radius:12px;background:#FFF8DC;color:#14213D;text-align:center}
 .prop p{margin:0 0 8px;font-weight:700}
-.prop .row{gap:8px;align-items:center}
+.prop .row{gap:8px;align-items:center;justify-content:center}
+.prop .row+.row{margin-top:10px}
 .prop input{width:58px;font-size:20px;font-weight:800;text-align:center;padding:6px;border:2px solid #0B4AA8;border-radius:10px;background:#fff;color:#14213D}
 .prop .btn{padding:8px 12px}
 #nav button[data-n]{position:relative}
@@ -622,7 +625,7 @@ nav button .ni{display:none}
   .fx-title span{display:none}
   .fx-tour{font-size:16px;padding:4px 10px;border-radius:8px}
   .fx-btns .btn,.fx-exit{font-size:13px;padding:6px 9px}
-  .fx-pause{display:none !important}
+  .fx-pause,.fx-ud{display:none !important}
   .fx-body{display:flex;flex-direction:column;gap:12px}
   .fx-scroll{overflow:visible;cursor:default}
   .fx-track{animation:none !important;transform:none !important}
@@ -2210,11 +2213,13 @@ function renderHistory() {
    Vue : Ecran (projection)
    ===================================================================== */
 // Plein ecran : tous les terrains tiennent sur une seule page, tailles calculees sur la hauteur de l'ecran.
+// sur l'Ecran, les prenoms sont ranges par ordre alphabetique (l'affichage seulement, pas les equipes)
+const alpha = l => l.slice().sort((a, b) => shortName(a).localeCompare(shortName(b), 'fr', { sensitivity: 'base' }));
 function renderScreenFull() {
   const c = state.current, pl = state.plan;
   const top = Engine.ranking(state, '', false).filter(r => r.s.m).slice(0, 8);
   const ecart = state.settings.criterion === 'Ecart';
-  const team = x => `<div class="fx-team"><span class="fx-code">${esc(x.code)}</span><ul>${x.players.map(n => `<li>${sexTag(n)}${esc(shortName(n))}</li>`).join('')}</ul></div>`;
+  const team = x => `<div class="fx-team"><span class="fx-code">${esc(x.code)}</span><ul>${alpha(x.players).map(n => `<li>${sexTag(n)}${esc(shortName(n))}</li>`).join('')}</ul></div>`;
   const courtsOf = (rd, live) => {
     const out = [];
     for (let t = 1; t <= rd.teams.length / 2; t++) {
@@ -2232,14 +2237,14 @@ function renderScreenFull() {
   const tourLabel = c ? `Tour ${c.tour}` : `Tour ${lastTourNo() + 1}`;
   return `<div class="fx${pageLink() ? ' has-qr' : ''}">
     <div class="fx-head"><button type="button" class="logo-btn" data-refresh title="Actualiser" aria-label="Actualiser"><img src="${esc(currentLogoSrc())}" alt=""><span class="rf" aria-hidden="true">⟳</span></button><div class="fx-title"><b>${esc(state.club)}</b><span>${esc(state.subtitle)}</span></div>
-      ${c && !c.validated ? timerHTML('fx-tmr') : ''}<div class="fx-tour">${tourLabel}</div><button class="btn fx-pause no-print" id="fxPauseBtn" data-action="fxPause" title="Arrêter ou relancer le défilement" aria-label="Défilement">${ui.fxPaused ? '▶' : '⏸'}<span>&nbsp;Défilement</span></button>${document.body.classList.contains('fs')
+      ${c && !c.validated ? timerHTML('fx-tmr') : ''}<div class="fx-tour">${tourLabel}</div><span class="fx-ud no-print"><button class="btn" data-action="fxUp" title="Monter" aria-label="Monter">▲</button><button class="btn" data-action="fxDown" title="Descendre" aria-label="Descendre">▼</button></span><button class="btn fx-pause no-print" id="fxPauseBtn" data-action="fxPause" title="Arrêter ou relancer le défilement" aria-label="Défilement">${ui.fxPaused ? '▶' : '⏸'}<span>&nbsp;Défilement</span></button>${document.body.classList.contains('fs')
         ? '<button class="fx-exit no-print" data-action="fullscreen" title="Quitter le plein écran (Échap)">✕</button>'
         : '<div class="fx-btns no-print"><button class="btn" data-action="fullscreen">Plein écran</button></div>'}</div>
     <div class="fx-body">
       <div class="fx-scroll" id="fxScroll" data-action="fxPause" title="Clic : pause / reprise du défilement"><div class="fx-track" id="fxTrack" style="--n:${roundLen([c, nxt])}">${sections.length ? sections.join('') : '<div class="card empty"><h2>Les équipes arrivent bientôt</h2></div>'}</div></div>
       <div class="fx-side">
         ${pageLink() ? `<button class="card pg-side" data-action="pageQr" title="Afficher en grand">${qrSvg(pageLink())}<span>Scanne : ton terrain</span></button>` : ''}
-        <div class="card fx-bench"><h2>Au repos${c && c.bench.length ? ` (${c.bench.length})` : ''}</h2><div class="chips">${c && c.bench.length ? c.bench.map(x => `<span class="chip">${esc(shortName(x))}</span>`).join('') : '<span class="muted">Personne</span>'}</div></div>
+        <div class="card fx-bench"><h2>Au repos${c && c.bench.length ? ` (${c.bench.length})` : ''}</h2><div class="chips">${c && c.bench.length ? alpha(c.bench).map(x => `<span class="chip">${esc(shortName(x))}</span>`).join('') : '<span class="muted">Personne</span>'}</div></div>
         <div class="card"><h2>Top 8</h2>${top.length ? `<table><tbody>${top.map(r => `<tr class="${r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank}</td><td>${esc(r.p.name)}</td><td class="num">${ecart ? fmtDiff(r.s) : r.s.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Pas encore de match joué.</p>'}</div>
       </div>
     </div>${nextAnnounce(nxt)}</div>`;
@@ -2252,9 +2257,9 @@ function nextAnnounce(nxt) {
   const parts = [];
   for (let t = 1; t <= nxt.teams.length / 2; t++) {
     const [A, B] = nxt.teams.filter(x => x.terrain === t);
-    parts.push(`<b>Terrain ${t}</b> : ${A.players.map(nm).join(', ')} <span class="ann-vs">contre</span> ${B.players.map(nm).join(', ')}`);
+    parts.push(`<b>Terrain ${t}</b> : ${alpha(A.players).map(nm).join(', ')} <span class="ann-vs">contre</span> ${alpha(B.players).map(nm).join(', ')}`);
   }
-  if (nxt.bench && nxt.bench.length) parts.push(`<b>Au repos</b> : ${nxt.bench.map(nm).join(', ')}`);
+  if (nxt.bench && nxt.bench.length) parts.push(`<b>Au repos</b> : ${alpha(nxt.bench).map(nm).join(', ')}`);
   const txt = `📣 <b>Prochain tour ${nxt.tour}</b> · ` + parts.join(' <span class="ann-sep">•</span> ');
   const secs = Math.max(25, Math.round(txt.replace(/<[^>]+>/g, '').length * 0.16));
   return `<div class="fx-next" aria-live="polite"><div class="fx-next-in" style="animation-duration:${secs}s">${txt}</div></div>`;
@@ -2266,6 +2271,45 @@ function fitBench() {
   const b = $('.fx-bench'); if (!b || matchMedia(FX_PHONE).matches) return;
   for (let v = 2.2; v >= 1.2; v -= 0.1) { b.style.setProperty('--chip', v.toFixed(1) + 'vh'); if (b.scrollHeight <= b.clientHeight + 1) break; }
 }
+// Monter / descendre a la main sur l'Ecran : boutons, molette, fleches du clavier ou doigt.
+// Le defilement automatique reprend tout seul 20 s apres le dernier geste (sauf s'il est en pause).
+const fxHand = { y: 0, end: 0, t: 0 };
+function fxGrab() { // passe en defilement a la main, en partant de ce qui est affiche
+  const box = $('#fxScroll'), tr = $('#fxTrack');
+  if (view !== 'ecran' || !box || !tr || matchMedia(FX_PHONE).matches) return null;
+  if (!box.classList.contains('manual')) {
+    if (!tr.dataset.loop) return null; // tout est deja visible
+    let y = -new DOMMatrixReadOnly(getComputedStyle(tr).transform).m42;
+    const gap = tr.querySelector('.fx-gap');
+    if (gap) { const h = gap.offsetTop - tr.offsetTop; if (y >= h) y = 0; while (gap.nextSibling) gap.nextSibling.remove(); gap.remove(); }
+    tr.style.animation = 'none'; delete tr.dataset.loop; box.classList.add('manual'); box.scrollTop = y;
+  }
+  fxHand.y = box.scrollTop; fxHand.end = Date.now() + 20000;
+  clearTimeout(fxHand.t); fxHand.t = setTimeout(() => { fxHand.end = 0; if (!ui.fxPaused) { fxHand.y = 0; if (view === 'ecran') render(); } }, 20000);
+  return box;
+}
+function fxMove(dir) { // une rangee de terrains a la fois
+  const box = fxGrab(); if (!box) return;
+  const c = box.querySelector('.fx-court'), d = c ? c.offsetHeight + 12 : box.clientHeight * 0.5;
+  box.scrollBy({ top: dir * d, behavior: 'smooth' });
+}
+document.addEventListener('scroll', e => { if (e.target.id === 'fxScroll' && e.target.classList.contains('manual')) fxGrab(); }, true);
+document.addEventListener('wheel', e => {
+  const b = e.target.closest && e.target.closest('#fxScroll'); if (!b || b.classList.contains('manual') || e.ctrlKey) return;
+  if (fxGrab()) { e.preventDefault(); b.scrollBy(0, e.deltaMode ? e.deltaY * 30 : e.deltaY); }
+}, { passive: false });
+let fxTouch = null;
+document.addEventListener('touchstart', e => { const b = e.target.closest && e.target.closest('#fxScroll'); fxTouch = b && !b.classList.contains('manual') && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (fxTouch === null || e.touches.length !== 1) return;
+  const y = e.touches[0].clientY, d = fxTouch - y; if (Math.abs(d) < 6 && !$('#fxScroll.manual')) return;
+  const b = fxGrab(); if (b) { b.scrollBy(0, d); fxTouch = y; }
+}, { passive: true });
+document.addEventListener('keydown', e => {
+  const d = { ArrowUp: -1, PageUp: -1, ArrowDown: 1, PageDown: 1 }[e.key];
+  if (!d || view !== 'ecran' || e.ctrlKey || e.altKey || e.metaKey || ui.qr || ui.podium || ui.playerCard || e.target.closest && e.target.closest('input,select,textarea,#gate')) return;
+  if ($('#fxScroll.manual') || $('#fxTrack[data-loop]')) { e.preventDefault(); fxMove(d); }
+});
 function startScroll() {
   fitBench();
   const box = $('#fxScroll'), tr = $('#fxTrack');
@@ -2275,12 +2319,12 @@ function startScroll() {
   const lis = [...tr.querySelectorAll('.fx-team li')];
   for (let k = 0.97; k > 0.5 && lis.some(tooWide); k -= 0.03) tr.style.setProperty('--k', k.toFixed(2));
   const h = tr.scrollHeight, over = h > box.clientHeight + 4;
-  const btn = $('#fxPauseBtn');
+  const btn = $('#fxPauseBtn'), ud = $('.fx-ud');
   if (matchMedia(FX_PHONE).matches) { if (btn) btn.style.display = 'none'; return; }
-  if (btn) btn.style.display = over ? '' : 'none';
+  for (const b of [btn, ud]) if (b) b.style.display = over ? '' : 'none';
   if (!over) return;
   // en pause : barre de defilement pour monter / descendre a la main
-  if (ui.fxPaused) { box.classList.add('manual'); return; }
+  if (ui.fxPaused || Date.now() < fxHand.end) { box.classList.add('manual'); box.scrollTop = fxHand.y; return; }
   tr.dataset.loop = '1';
   tr.innerHTML += '<div class="fx-gap"></div>' + tr.innerHTML;
   const H = h + tr.querySelector('.fx-gap').offsetHeight;
@@ -2881,7 +2925,9 @@ $('#main').addEventListener('click', e => {
     case 'printMenu': ui.printMenu = !ui.printMenu; render(); break;
     case 'printCourts': printCourts(b.dataset.v); break;
     case 'validate': validateRound(); break;
-    case 'fxPause': ui.fxPaused = !ui.fxPaused; render(); break;
+    case 'fxPause': if (ui.fxPaused) { fxHand.y = 0; fxHand.end = 0; } else fxGrab(); ui.fxPaused = !ui.fxPaused; render(); break;
+    case 'fxUp': fxMove(-1); break;
+    case 'fxDown': fxMove(1); break;
     case 'timerToggle': timerToggle(); break;
     case 'defaultLv': commit(() => { state.settings.lvPts = { ...defaultState().settings.lvPts }; }); toast('Points par niveau remis à 3 / 2 / 1'); break;
     case 'timerReset': timerReset(); break;
@@ -3002,7 +3048,7 @@ $('#main').addEventListener('change', e => {
 });
 
 $('#main').addEventListener('input', e => {
-  if (e.target.dataset.prop) { const t = e.target.dataset.prop, p = prop.list[t]; if (p) (p.edit = p.edit || p.s.slice())[Number(e.target.dataset.side)] = e.target.value; return; }
+  if (e.target.dataset.prop) { const t = e.target.dataset.prop, p = prop.list[t]; if (p) (p.edit = p.edit || (p.s || ['', '']).slice())[Number(e.target.dataset.side)] = e.target.value; return; }
   if (e.target.id === 'playerFilter') {
     ui.playerFilter = e.target.value;
     const pos = e.target.selectionStart;
@@ -3279,7 +3325,7 @@ async function pageKeys(no) {
 }
 function pageData() {
   SN = null;
-  const c = state.current, pl = state.plan, sx = n => (playerByName(n) || {}).sex === 'Fille' ? 'F' : 'G', nm = n => [shortName(n), sx(n)];
+  const c = state.current, pl = state.plan, sx = n => ({ Fille: 'F', Garcon: 'G' })[(playerByName(n) || {}).sex] || '', nm = n => [shortName(n), sx(n)];
   const round = (rd, live) => {
     const out = { t: rd.tour, h: pl ? hhmm(tourStart(rd.tour)) : '', b: (rd.bench || []).map(nm), c: [] };
     for (let t = 1; t <= rd.teams.length / 2; t++) {
@@ -3292,7 +3338,7 @@ function pageData() {
   const hs = [], rows = state.history.slice(-30 * state.settings.courts);
   for (let i = 0; i < rows.length; i++) {
     const a = rows[i], b = rows[i + 1]; if (!b || a.tour !== b.tour || a.terrain !== b.terrain) continue;
-    if (!(c && c.validated && c.tour === a.tour)) hs.push([a.tour, a.terrain, a.players.map(shortName), b.players.map(shortName), a.result === b.result ? 'N' : a.result === 'Victoire' ? 'A' : 'B', a.pf != null && b.pf != null ? [a.pf, b.pf] : null]);
+    if (!(c && c.validated && c.tour === a.tour)) hs.push([a.tour, a.terrain, a.players.map(shortName), b.players.map(shortName), a.result === b.result ? 'N' : a.result === 'Victoire' ? 'A' : 'B', a.pf != null && b.pf != null ? [a.pf, b.pf] : null, a.team, b.team]);
     i++;
   }
   // tours prevus (16 au plus) : [tour, heure, [[code A, equipe A, code B, equipe B], ...], au repos]
@@ -3300,9 +3346,11 @@ function pageData() {
     const cs = []; for (let t = 1; t <= rd.teams.length / 2; t++) { const [A, B] = rd.teams.filter(x => x.terrain === t); cs.push([A.code, A.players.map(shortName), B.code, B.players.map(shortName)]); }
     return [rd.tour, hhmm(tourStart(rd.tour)), cs, (rd.bench || []).map(shortName)];
   });
+  const used = new Set([...hs.flatMap(h => [...h[2], ...h[3]]), ...up.flatMap(u => u[2].flatMap(x => [...x[1], ...x[3]]))]);
+  const ofSex = x => state.players.filter(p => p.sex === x).map(p => shortName(p.name)).filter(n => used.has(n));
   const nxt = pl && pl.rounds[0] && (!c || pl.rounds[0].tour > c.tour) ? pl.rounds[0] : null, tm = state.timer || {};
   const d = { club: state.club || '', sub: state.subtitle || '', dur: timerDur(), tm: c && !c.validated ? (tm.end ? { end: tm.end } : tm.left != null ? { left: tm.left } : null) : null,
-    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs, up, sc: 1, no: c && c.prop || {},
+    cur: c ? { ...round(c, true), ok: !!c.validated } : null, nxt: nxt ? round(nxt) : null, crit: state.settings.criterion || '', hs, up, f: ofSex('Fille'), g: ofSex('Garcon'), sc: 2, no: c && c.prop || {},
     rk: Engine.ranking(state, '', false).filter(r => r.s.m).map(r => [r.rank, ...nm(r.p.name), r.s.m, r.s.pts, fmtAvg(r.s.avg), r.s.sm ? fmtDiff(r.s) : '']) };
   // soiree terminee : le podium reste visible jusqu'a la prochaine
   const last = !c && !state.history.length && state.season[state.season.length - 1];
@@ -3324,7 +3372,7 @@ async function pageClear(no) {
   if (!r.ok) throw new Error('page');
 }
 // ---- scores proposes par les joueurs : rien ne compte tant que l'organisateur (Kreaty) n'a pas valide ----
-// prop.list = { terrain: { at, s: [score A, score B], by } } ; c.prop[terrain] = numero de la derniere proposition refusee
+// prop.list = { terrain: { at, s: [score A, score B] ou null, r: 'A' | 'B' | 'N', by } } ; c.prop[terrain] = numero de la derniere proposition refusee
 const prop = { list: {}, seen: {}, busy: false, wait: false };
 const half = (a, b) => Array.isArray(a) && a.filter(n => b.includes(n)).length * 2 >= b.length;
 function propPending(c, t) {
@@ -3338,13 +3386,17 @@ function propBadge() {
 }
 function propBox(c, t, A, B) {
   const p = propPending(c, t); if (!p) return '';
-  const v = p.edit || p.s, f = (k, X) => `<input type="number" inputmode="numeric" min="0" max="99" data-prop="${t}" data-side="${k}" value="${esc(v[k])}" aria-label="Score équipe ${esc(X.code)}">`;
-  return `<div class="prop"><p>📩 ${esc(p.by)} propose ce score :</p><div class="row"><b>${esc(A.code)}</b>${f(0, A)}<b>–</b>${f(1, B)}<b>${esc(B.code)}</b><button class="btn primary" data-action="propOk" data-t="${t}">✓ Valider</button><button class="btn" data-action="propNo" data-t="${t}">✕ Refuser</button></div></div>`;
+  const v = p.edit || p.s || ['', ''], f = (k, X) => `<input type="number" inputmode="numeric" min="0" max="99" data-prop="${t}" data-side="${k}" value="${esc(v[k])}" aria-label="Score équipe ${esc(X.code)}">`;
+  return `<div class="prop"><p>📩 ${esc(p.by)} ${p.s ? 'propose ce score' : `annonce : ${esc((p.r === 'A' ? A : B).code)} gagne`}${p.s ? ' :' : ''}</p><div class="row"><b>${esc(A.code)}</b>${f(0, A)}<b>–</b>${f(1, B)}<b>${esc(B.code)}</b></div><div class="row"><button class="btn primary" data-action="propOk" data-t="${t}">✓ Valider</button><button class="btn" data-action="propNo" data-t="${t}">✕ Refuser</button></div></div>`;
 }
 function propSet(t, ok) {
   const c = state.current, p = propPending(c, t); if (!p) return;
   if (!ok) { commit(() => { c.prop = { ...(c.prop || {}), [t]: p.at }; }); toast(`Terrain ${t} : score refusé`); return; }
-  const s = (p.edit || p.s).map(x => String(x).trim() === '' ? NaN : Number(x));
+  const e = p.edit || p.s || ['', ''], s = e.map(x => String(x).trim() === '' ? NaN : Number(x));
+  if (e.every(x => String(x).trim() === '')) { // gagne ou perdu, sans les points
+    commit(() => { if (c.scores) delete c.scores[t]; c.results[t] = p.r; });
+    toast(`Terrain ${t} : ${propWin(c, t, p.r)} validé`); return;
+  }
   if (!s.every(x => Number.isInteger(x) && x >= 0 && x <= 99)) { toast('Score incomplet : mets un nombre pour chaque équipe.', true); return; }
   commit(() => { c.scores = { ...(c.scores || {}), [t]: s }; c.results[t] = s[0] > s[1] ? 'A' : s[0] < s[1] ? 'B' : 'N'; });
   toast(`Terrain ${t} : ${s.join(' – ')} validé`);
@@ -3361,10 +3413,11 @@ async function propPoll() {
       prop.seen[t] = v.at; delete prop.list[t];
       try {
         const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(v.iv) }, k.key, b64Bytes(v.ct))));
-        if (Array.isArray(o.s) && o.s.length === 2 && o.s.every(x => Number.isInteger(x) && x >= 0 && x <= 99) && String(o.c) === t)
-          prop.list[t] = { at: v.at, s: o.s, by: String(o.by || 'Un joueur').slice(0, 30), tour: o.t, a: o.a, b: o.b };
+        const s = Array.isArray(o.s) && o.s.length === 2 && o.s.every(x => Number.isInteger(x) && x >= 0 && x <= 99) ? o.s : null;
+        if ((s || (o.s == null && (o.r === 'A' || o.r === 'B'))) && String(o.c) === t)
+          prop.list[t] = { at: v.at, s, r: s ? (s[0] > s[1] ? 'A' : s[0] < s[1] ? 'B' : 'N') : o.r, by: String(o.by || 'Un joueur').slice(0, 30), tour: o.t, a: o.a, b: o.b };
       } catch (e) {}
-      if (propPending(state.current, t)) { neuf++; if (!document.body.classList.contains('fs')) toast(`📩 Terrain ${t} : ${prop.list[t].by} propose ${o2(prop.list[t].s)}`); }
+      if (propPending(state.current, t)) { neuf++; if (!document.body.classList.contains('fs')) toast(`📩 Terrain ${t} : ${prop.list[t].by} ${prop.list[t].s ? 'propose ' + o2(prop.list[t].s) : 'annonce ' + propWin(state.current, t, prop.list[t].r)}`); }
     }
     propBadge();
     if (neuf && view === 'tour') { if (typing) prop.wait = true; else render(); }
@@ -3372,6 +3425,7 @@ async function propPoll() {
   prop.busy = false;
 }
 const o2 = s => s.join(' – ');
+const propWin = (c, t, r) => { const x = c.teams.filter(y => y.terrain === Number(t))[r === 'A' ? 0 : 1]; return `${x ? x.code : ''} gagne`; };
 setInterval(propPoll, 7000);
 // lien de la page (calcule une fois, puis garde)
 let pageMem = { k: '', link: '' };

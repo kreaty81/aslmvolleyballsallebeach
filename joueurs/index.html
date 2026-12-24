@@ -35,8 +35,6 @@ select{width:100%;padding:12px 40px 12px 12px;border:1.5px solid var(--line);bor
 .me .big{font-size:44px;font-weight:900;line-height:1.05;color:#FFD21F;margin:2px 0 6px}
 .me .big.rest{font-size:34px}
 .me p{margin:4px 0}
-.me .res{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:999px;font-weight:800;background:#fff;color:#0B2A66}
-.me .res.w{background:#178A4F;color:#fff}.me .res.l{background:#D62828;color:#fff}
 .me.new{animation:pop .7s ease-out 2}
 @keyframes pop{40%{transform:scale(1.03);box-shadow:0 0 0 5px #FFD21F}}
 .tabs{display:flex;gap:6px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:14px}
@@ -54,21 +52,25 @@ h2{font-size:19px;margin:2px 2px 10px}
 .tm{display:flex;gap:12px;align-items:center;padding:7px 12px}
 .tm .code{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:23px;font-weight:900;background:#FFD21F;color:#14213D}
 .tm ul{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;font:700 21px/1.2 "Bahnschrift","Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-stretch:87.5%}
-.tm li{overflow-wrap:anywhere}
+.tm li{display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}.tm li .sx{flex:none}
 .sx{display:inline-block;margin-right:.3em;vertical-align:.3em;font:900 10.5px/1 system-ui,sans-serif;padding:2px 3.5px;border-radius:3px;color:#fff;background:var(--boy)}.sx.F{background:var(--girl)}
 .tm .win{color:var(--green);flex:none;font-weight:800}
 .vs{margin:0;text-align:center;color:#D62828;font-weight:900;font-size:13px;letter-spacing:.3em}
 mark{background:#FFD21F;color:#14213D;border-radius:6px;padding:0 5px}
-.off{opacity:.65}.note{font-size:13px;margin:10px 0 0}
-.sc{border:2px solid #FFD21F}.sc p{margin:0 0 8px}.sc .bad{color:var(--red);font-weight:700}
-.fr{display:flex;gap:10px;align-items:flex-end}.fr>b{padding-bottom:12px}.fr label{flex:1;min-width:0;font-weight:700;font-size:14px}
+.off{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:var(--muted)}.note{font-size:13px;margin:0 2px 14px}
+.hd{margin:0 2px 8px;font-size:19px;font-weight:800}
+.court h3{align-items:center;gap:10px}.court h3 small{font-size:14px;font-weight:700;letter-spacing:0;opacity:.92}.court h3 span small{margin-left:10px}
+.now h3{font-size:28px;padding:11px 14px}.now .code{width:46px;height:46px;font-size:27px}.now ul{font-size:24px}
+.res{padding:5px 12px;border-radius:999px;font-size:15px;font-weight:800;letter-spacing:0;white-space:nowrap;background:#fff;color:#0B2A66}.res.w{background:#178A4F;color:#fff}.res.l{background:#fff;color:#D62828}
+@media (max-width:360px){.tm{gap:8px;padding:7px 8px}.tm ul{gap:3px 6px;font-size:18px}.now ul{font-size:18px}.now .code{width:40px;height:40px;font-size:23px}}
+#rf{flex:none;border:0;border-radius:12px;background:#FFD21F;color:#14213D;font-weight:800;font-size:15px;padding:9px 12px;cursor:pointer;touch-action:manipulation;white-space:nowrap}#rf i{font-style:normal;display:inline-block;font-size:19px;line-height:1}#rf.on i{animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+@media (max-width:480px){#clock:not(:empty)~#rf span{display:none}}
+.now.new{animation:pop .7s ease-out 2}
+.sc{border:2px solid #FFD21F;text-align:center}.sc p{margin:0 0 8px}.sc .bad{color:var(--red);font-weight:700}
+.wls{display:flex;gap:10px;margin-bottom:12px}.wl{flex:1;min-width:0;border:2px solid;border-radius:12px;background:var(--card);font-weight:800;font-size:19px;padding:13px 6px;cursor:pointer;touch-action:manipulation}.wl.g{color:#178A4F;border-color:#178A4F}.wl.p{color:#D62828;border-color:#D62828}.wl.g[aria-pressed=true]{background:#178A4F;color:#fff}.wl.p[aria-pressed=true]{background:#D62828;color:#fff}.sc .fac{margin:0 0 6px;font-size:14px}
+.fr{display:flex;gap:12px;align-items:flex-end;justify-content:center}.fr>b{padding-bottom:12px}.sc .send{display:block;width:100%;margin-top:14px;font-size:18px}.fr label{flex:0 1 110px;min-width:0;font-weight:700;font-size:14px}
 .fr input{display:block;width:100%;margin-top:3px;font:800 22px system-ui,sans-serif;text-align:center;padding:8px 4px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
 .bt{border:0;border-radius:12px;background:#0B4AA8;color:#fff;font-weight:800;padding:13px 16px;cursor:pointer;touch-action:manipulation}.bt.lite{background:var(--soft);color:var(--text);padding:10px 16px}.bt:disabled{opacity:.6}
-.mt{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
-.mt:first-of-type{border-top:0}
-.mt div{flex:1;min-width:0}.mt p{margin:0;overflow-wrap:anywhere}
-.mt .r{flex:none;min-width:74px;text-align:center;padding:5px 8px;border-radius:10px;font-weight:800;line-height:1.2;background:var(--soft)}
-.mt .r.w{background:#178A4F;color:#fff}.mt .r.l{background:#D62828;color:#fff}
 table{width:100%;border-collapse:collapse}
 th{font-size:12px;color:var(--muted);text-align:right;padding:4px 6px}td{padding:9px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 th:nth-child(2),td:nth-child(2){text-align:left;font-weight:700}
@@ -79,10 +81,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 </style>
 </head>
 <body>
-<header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span></div></header>
+<header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span><button type="button" id="rf" aria-label="Actualiser"><i aria-hidden="true">⟳</i> <span>Actualiser</span></button></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.4 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.5 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
@@ -90,7 +92,7 @@ const $ = q => document.querySelector(q), esc = s => String(s == null ? '' : s).
 const mem = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 let code = '', id = '', key = null, at = 0, data = null, me = mem.get(K_ME), tab = 'matchs', gone = false, seen = '', busy = false;
 // score propose : prop = derniere proposition connue pour mon terrain ; draft = ce que je suis en train d'ecrire
-let prop = null, draft = ['', ''], edit = false, sending = false, late = false, note = '';
+let prop = null, draft = ['', ''], pick = '', edit = false, sending = false, late = false, note = '';
 const b64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const sha = (a, label) => { const b = new TextEncoder().encode(label), c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return crypto.subtle.digest('SHA-256', c); };
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -131,6 +133,18 @@ async function poll() {
   } catch (e) { $('#net').classList.add('on'); }
   busy = false; if (late) draw();
 }
+// bouton Actualiser : tout redemander maintenant, et prendre la nouvelle version de la page s'il y en a une
+async function refresh() {
+  const b = $('#rf'), show = (i, t) => { b.innerHTML = `<i aria-hidden="true">${i}</i> <span>${t}</span>`; }; if (b.classList.contains('on')) return;
+  b.classList.add('on'); show('⟳', 'Actualiser'); const t0 = Date.now(); let neuf = false;
+  while (busy) await new Promise(r => setTimeout(r, 100));
+  at = 0; await poll(); const ko = $('#net').classList.contains('on');
+  if (!ko) try { const m = /Version (\d[\d.]*)/.exec(await (await fetch(location.pathname, { cache: 'reload' })).text()); neuf = !!m && !$('footer').textContent.includes('Version ' + m[1] + ' '); } catch (e) {}
+  if (neuf && !draft.some(x => x) && !pick) { location.reload(); return; }
+  await new Promise(r => setTimeout(r, Math.max(0, 500 - Date.now() + t0)));
+  b.classList.remove('on'); show(ko ? '!' : '✓', ko ? 'Pas d’internet' : 'À jour'); setTimeout(() => show('⟳', 'Actualiser'), 2000);
+}
+$('#rf').addEventListener('click', refresh);
 setInterval(poll, 8000);
 document.addEventListener('visibilitychange', poll); window.addEventListener('online', poll); window.addEventListener('hashchange', start);
 
@@ -143,31 +157,34 @@ async function propGet() { // quelqu'un de mon terrain a-t-il deja envoye le sco
   let n = null;
   if (d && d.ct && Date.now() - d.at < 6 * 3600000) try {
     const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(d.iv) }, key, b64(d.ct)))), nm = k => p.c[k][1].map(x => x[0]);
-    if (o.t === data.cur.t && o.c === p.i + 1 && half(o.a, nm('a')) && half(o.b, nm('b'))) n = { at: d.at, s: o.s, by: o.by };
+    if (o.t === data.cur.t && o.c === p.i + 1 && half(o.a, nm('a')) && half(o.b, nm('b'))) n = { at: d.at, s: o.s || null, r: o.s ? (o.s[0] > o.s[1] ? 'A' : o.s[0] < o.s[1] ? 'B' : 'N') : o.r, by: o.by };
   } catch (e) {}
   prop = n; if (JSON.stringify(prop) !== was) { edit = false; draw(); }
 }
 const b64out = u => btoa(String.fromCharCode(...u));
+const nums = () => draft.map(x => /^\d{1,2}$/.test(String(x).trim()) ? Number(x) : NaN);
+const winOf = v => v[0] > v[1] ? 'G' : v[0] < v[1] ? 'P' : ''; // egalite : match nul
 async function send() {
   const p = myCourt(); if (!p || sending) return;
-  const v = draft.map(x => /^\d{1,2}$/.test(String(x).trim()) ? Number(x) : NaN);
-  if (v.some(x => !Number.isFinite(x))) { note = 'Mets un nombre pour chaque équipe.'; draw(); return; }
+  const v = nums(), none = draft.every(x => !String(x).trim()), won = none ? pick : winOf(v);
+  note = none ? (pick ? '' : 'Touche Gagné ou Perdu, ou mets le score.') : v.some(x => !Number.isFinite(x)) ? 'Mets un nombre pour chaque équipe.' : pick && pick !== won ? `Le score ne va pas avec « ${pick === 'G' ? 'Gagné' : 'Perdu'} ». Vérifie.` : '';
+  if (note) { draw(); return; }
   sending = true; note = ''; draw();
   try {
     const nm = k => p.c[k][1].map(x => x[0]), iv = crypto.getRandomValues(new Uint8Array(12));
-    const o = { t: data.cur.t, c: p.i + 1, s: p.s === 'a' ? v : [v[1], v[0]], by: me, a: nm('a'), b: nm('b') };
+    const o = { t: data.cur.t, c: p.i + 1, s: none ? null : p.s === 'a' ? v : [v[1], v[0]], r: won ? ((won === 'G') === (p.s === 'a') ? 'A' : 'B') : 'N', by: me, a: nm('a'), b: nm('b') };
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o))));
     const r = await fetch(`${URL_BASE}/scores/${id}/t${p.i + 1}.json`, { method: 'PUT', body: JSON.stringify({ at: { '.sv': 'timestamp' }, iv: b64out(iv), ct: b64out(ct) }) });
-    if (!r.ok) throw 0; edit = false; draft = ['', '']; await propGet();
+    if (!r.ok) throw 0; edit = false; draft = ['', '']; pick = ''; await propGet();
   } catch (e) { note = 'Pas envoyé. Attends quelques secondes et réessaie.'; }
   sending = false; draw();
 }
 function scoreBox(p) {
   if (!myCourt()) return '';
-  const no = prop && data.no && data.no[p.i + 1] === prop.at, us = prop && (p.s === 'a' ? prop.s : prop.s.slice().reverse()).join(' – ');
-  if (prop && !no && !edit) return `<div class="card sc"><p><b>📩 Score envoyé${prop.by === me ? '' : ' par ' + esc(prop.by)} : ${us}</b></p><p class="muted">Il comptera quand l’organisateur l’aura validé.</p><button type="button" class="bt lite" data-edit>Corriger</button></div>`;
+  const no = prop && data.no && data.no[p.i + 1] === prop.at, us = prop && (prop.r === 'N' ? 'Match nul' : (prop.r === 'A') === (p.s === 'a') ? 'Gagné' : 'Perdu') + (prop.s ? ' ' + (p.s === 'a' ? prop.s : prop.s.slice().reverse()).join(' – ') : '');
+  if (prop && !no && !edit) return `<div class="card sc"><p><b>📩 Envoyé${prop.by === me ? '' : ' par ' + esc(prop.by)} : ${us}</b></p><p class="muted">Il comptera quand l’organisateur l’aura validé.</p><button type="button" class="bt lite" data-edit>Corriger</button></div>`;
   const f = (k, l) => `<label>${l}<input type="number" inputmode="numeric" min="0" max="99" data-k="${k}" value="${esc(draft[k])}"></label>`;
-  return `<form class="card sc" id="sf"><p><b>Match fini ? Envoie le score</b></p>${no ? '<p class="bad">Score refusé par l’organisateur. Vérifie et renvoie-le.</p>' : ''}<div class="fr">${f(0, 'Nous')}<b>–</b>${f(1, 'Eux')}<button class="bt" ${sending ? 'disabled' : ''}>${sending ? 'Envoi…' : 'Envoyer'}</button></div>${note ? `<p class="bad">${esc(note)}</p>` : ''}</form>`;
+  return `<form class="card sc" id="sf"><p><b>Match fini ? Envoie le résultat</b></p>${no ? '<p class="bad">Résultat refusé par l’organisateur. Vérifie et renvoie-le.</p>' : ''}${data.sc > 1 ? `<div class="wls"><button type="button" class="wl g" data-pick="G" aria-pressed="${pick === 'G'}">Gagné</button><button type="button" class="wl p" data-pick="P" aria-pressed="${pick === 'P'}">Perdu</button></div><p class="muted fac">Score, si tu le connais :</p>` : ''}<div class="fr">${f(0, 'Nous')}<b>–</b>${f(1, 'Eux')}</div><button class="bt send" ${sending ? 'disabled' : ''}>${sending ? 'Envoi…' : 'Envoyer'}</button>${note ? `<p class="bad">${esc(note)}</p>` : ''}</form>`;
 }
 function msg(t, p) { $('#m').innerHTML = `<div class="card c0"><h2>${esc(t)}</h2><p class="muted">${esc(p)}</p></div>`; $('#clock').textContent = ''; }
 const spot = rd => { // ou est-ce que je joue ?
@@ -176,7 +193,6 @@ const spot = rd => { // ou est-ce que je joue ?
   return rd.b.some(n => n[0] === me) ? { rest: true } : null;
 };
 const list = l => l.map(n => esc(n[0])).join(', ');
-const mates = p => list(p.c[p.s][1].filter(n => n[0] !== me));
 function names() {
   const s = new Set(); for (const rd of [data.cur, data.nxt]) if (rd) { rd.b.forEach(n => s.add(n[0])); rd.c.forEach(c => ['a', 'b'].forEach(k => c[k][1].forEach(n => s.add(n[0])))); }
   planned().forEach(r => r[2].forEach(c => c[1].concat(c[3]).forEach(n => s.add(n))));
@@ -188,34 +204,37 @@ function hero() {
     const k = JSON.stringify([me, c.t, p && !p.rest ? p.i : -1]), fresh = seen && seen !== k ? ' new' : ''; seen = k;
     if (p && !p.rest) {
       const r = p.c.r, win = r && r !== 'N' && (r === 'A') === (p.s === 'a'), sc = p.c.s ? ` ${p.s === 'a' ? p.c.s.join(' – ') : p.c.s.slice().reverse().join(' – ')}` : '';
-      out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big">Terrain ${p.i + 1}</div><p><b>Équipe ${esc(p.c[p.s][0])}</b> avec ${mates(p)}</p><p><b>contre</b> ${list(p.c[p.o][1])}</p>${r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : ''}</div>` + scoreBox(p);
+      out += `<p class="hd">Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</p>` + court(`now${fresh}${c.ok ? '' : r ? ' played' : ' live'}`, `TERRAIN ${p.i + 1}`, r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : '', p.c.a, p.c.b) + scoreBox(p);
     } else out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
   }
   return out;
 }
 // tours prevus ; une appli organisateur plus ancienne n'envoie que le tour suivant
 const planned = () => data.up || (data.nxt ? [[data.nxt.t, data.nxt.h, data.nxt.c.map(c => [c.a[0], c.a[1].map(n => n[0]), c.b[0], c.b[1].map(n => n[0])]), data.nxt.b.map(n => n[0])]] : []);
-const who = l => l.map(n => n === me ? `<mark>${esc(n)}</mark>` : esc(n)).join(', ');
-function coming() { // mes matchs a venir
-  const l = planned();
-  return `<div class="card"><h2>Mes matchs à venir</h2>${l.length ? l.map(([t, h, cs]) => {
-    const i = cs.findIndex(c => c[1].includes(me) || c[3].includes(me)), c = cs[i], a = c && c[1].includes(me);
-    return `<div class="mt${c ? '' : ' off'}"><div><p class="muted">Tour ${t}${h ? ' · ' + esc(h) : ''}</p>${c ? `<p>avec <b>${(a ? c[1] : c[3]).filter(n => n !== me).map(esc).join(', ')}</b></p><p>contre ${(a ? c[3] : c[1]).map(esc).join(', ')}</p>` : '<p>Au repos</p>'}</div>${c ? `<span class="r">Terrain ${i + 1}</span>` : ''}</div>`;
-  }).join('') + '<p class="muted note">Les équipes peuvent changer si quelqu’un arrive ou part.</p>' : '<p class="muted">Pas encore préparés. Ils s’afficheront ici tout seuls.</p>'}</div>`;
+const alpha = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }); // comme sur l'Ecran
+const who = l => l.slice().sort(alpha).map(n => n === me ? `<mark>${esc(n)}</mark>` : esc(n)).join(', ');
+function coming() { // mes matchs a venir, meme presentation que l'Ecran
+  const l = planned(), hd = (t, h) => `Tour ${t}${h ? ' · ' + esc(h) : ''}`;
+  return `<h2>Mes matchs à venir</h2>${l.length ? l.map(([t, h, cs]) => {
+    const i = cs.findIndex(c => c[1].includes(me) || c[3].includes(me)), c = cs[i];
+    return c ? court('next', `TERRAIN ${i + 1}`, `<small>${hd(t, h)}</small>`, [c[0], sexed(c[1])], [c[2], sexed(c[3])]) : `<div class="card off"><b>${hd(t, h)}</b><span>Au repos</span></div>`;
+  }).join('') + '<p class="muted note">Les équipes peuvent changer si quelqu’un arrive ou part.</p>' : '<div class="card"><p class="muted">Pas encore préparés. Ils s’afficheront ici tout seuls.</p></div>'}`;
 }
+const sexed = l => { const m = new Map(data.rk.map(r => [r[1], r[2]])); (data.f || []).forEach(n => m.set(n, 'F')); (data.g || []).forEach(n => m.set(n, 'G')); return l.map(n => [n, m.get(n) || '']); };
+// un terrain : bandeau, equipe A, contre, equipe B
+const row = (t, win) => `<div class="tm"><span class="code">${esc(t[0])}</span><ul>${t[1].slice().sort((x, y) => alpha(x[0], y[0])).map(n => `<li>${n[1] ? `<span class="sx ${n[1]}">${n[1]}</span>` : ''}${n[0] === me ? `<mark>${esc(n[0])}</mark>` : esc(n[0])}</li>`).join('')}</ul>${win ? '<span class="win">Gagné</span>' : ''}</div>`;
+const court = (cls, left, right, a, b, wa, wb) => `<section class="card court ${cls}"><h3><span>${left}</span>${right}</h3>${row(a, wa)}<p class="vs">CONTRE</p>${row(b, wb)}</section>`;
 function courts() { // tous les terrains du tour en cours
   const c = data.cur; if (!c) return '<div class="card c0"><p class="muted">Aucun tour en cours.</p></div>';
-  const row = (t, win) => `<div class="tm"><span class="code">${esc(t[0])}</span><ul>${t[1].map(n => `<li><span class="sx ${n[1]}">${n[1]}</span>${n[0] === me ? `<mark>${esc(n[0])}</mark>` : esc(n[0])}</li>`).join('')}</ul>${win ? '<span class="win">Gagné</span>' : ''}</div>`;
-  return `<h2>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</h2>` + c.c.map((x, i) => `<section class="card court${c.ok ? '' : x.r ? ' played' : ' live'}"><h3><span>TERRAIN ${i + 1}</span><span>${x.s ? x.s.join(' – ') : x.r === 'N' ? 'Match nul' : ''}</span></h3>${row(x.a, x.r === 'A')}<p class="vs">CONTRE</p>${row(x.b, x.r === 'B')}</section>`).join('')
+  return `<h2>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</h2>` + c.c.map((x, i) => court(c.ok ? '' : x.r ? 'played' : 'live', `TERRAIN ${i + 1}`, `<span>${x.s ? x.s.join(' – ') : x.r === 'N' ? 'Match nul' : ''}</span>`, x.a, x.b, x.r === 'A', x.r === 'B')).join('')
     + `<div class="card"><h2>Au repos (${c.b.length})</h2><p>${c.b.length ? who(c.b.map(n => n[0])) : 'Personne'}</p></div>`;
 }
 function mine() { // mes matchs deja joues, le dernier en premier
   const l = (data.hs || []).filter(h => h[2].includes(me) || h[3].includes(me)).reverse();
-  return `<div class="card"><h2>Mes matchs joués</h2>${l.length ? l.map(h => {
-    const a = h[2].includes(me), us = (a ? h[2] : h[3]).filter(n => n !== me).map(esc).join(', '), them = (a ? h[3] : h[2]).map(esc).join(', ');
-    const win = h[4] !== 'N' && (h[4] === 'A') === a, sc = h[5] ? `<br>${(a ? h[5] : h[5].slice().reverse()).join(' – ')}` : '';
-    return `<div class="mt"><div><p class="muted">Tour ${h[0]} · Terrain ${h[1]}</p><p>avec <b>${us}</b></p><p>contre ${them}</p></div><span class="r ${h[4] === 'N' ? '' : win ? 'w' : 'l'}">${h[4] === 'N' ? 'Nul' : win ? 'Gagné' : 'Perdu'}${sc}</span></div>`;
-  }).join('') : '<p class="muted">Tes matchs terminés s’afficheront ici.</p>'}</div>`;
+  return `<h2>Mes matchs joués</h2>${l.length ? l.map(h => {
+    const a = h[2].includes(me), win = h[4] !== 'N' && (h[4] === 'A') === a, sc = h[5] ? ` ${(a ? h[5] : h[5].slice().reverse()).join(' – ')}` : '';
+    return court('done', `TERRAIN ${h[1]}<small>Tour ${h[0]}</small>`, `<span class="res ${h[4] === 'N' ? '' : win ? 'w' : 'l'}">${h[4] === 'N' ? 'Nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>`, [h[6] || 'A', sexed(h[2])], [h[7] || 'B', sexed(h[3])]);
+  }).join('') : '<div class="card"><p class="muted">Tes matchs terminés s’afficheront ici.</p></div>'}`;
 }
 function ranking() {
   const e = data.crit === 'Ecart';
@@ -245,11 +264,12 @@ function clock() {
   el.textContent = left ? f(left) : 'Terminé'; el.className = !left ? 'end' : t.end ? (left <= 60 ? 'soon' : 'run') : '';
 }
 setInterval(clock, 500);
-document.addEventListener('change', e => { if (e.target.id === 'who') { me = e.target.value; mem.set(K_ME, me); seen = ''; prop = null; draft = ['', '']; edit = false; note = ''; e.target.blur(); draw(); poll(); } });
+document.addEventListener('change', e => { if (e.target.id === 'who') { me = e.target.value; mem.set(K_ME, me); seen = ''; prop = null; draft = ['', '']; pick = ''; edit = false; note = ''; e.target.blur(); draw(); poll(); } });
 document.addEventListener('focusout', e => { if (e.target.id === 'who') setTimeout(draw, 0); });
-document.addEventListener('input', e => { if (e.target.dataset.k) draft[e.target.dataset.k] = e.target.value; });
+document.addEventListener('input', e => { if (!e.target.dataset.k) return; draft[e.target.dataset.k] = e.target.value;
+  const v = nums(); if (v.every(Number.isFinite)) { pick = winOf(v); document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === pick)); } }); // le score choisit tout seul gagne ou perdu
 document.addEventListener('submit', e => { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); send(); });
-document.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { edit = true; draw(); return; }  const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { edit = true; draw(); return; } const w = e.target.closest('[data-pick]'); if (w) { pick = pick === w.dataset.pick ? '' : w.dataset.pick; note = ''; if (document.activeElement) document.activeElement.blur(); draw(); return; }  const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } });
 start();
 </script>
 </body>

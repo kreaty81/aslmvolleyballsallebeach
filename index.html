@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B4AA8">
 <title>Tournoi ASLM</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.2'; // a augmenter a chaque nouvelle version
+var APP_VERSION = '5.3'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
 // Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
 var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
@@ -465,16 +465,21 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
 
+/* iPhone sans bouton : --sb = zone du bas (barre d'accueil, coins arrondis), --sl/--sr = encoche telephone couche, --st = haut.
+   Tout vaut 0 sur PC. Minimum de 20px sur un iPhone quand l'appli est ouverte par son icone. */
+:root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--sb:max(20px,env(safe-area-inset-bottom,0px))}}}
 /* Icones des onglets : seulement sur telephone et tablette */
 nav button .ni{display:none}
 /* Telephone et tablette : petit en-tete en haut, onglets en bas sous le pouce,
    chaque icone dans un rond bleu cercle de jaune (inverse pour l'onglet ouvert) */
 @media (max-width:800px){
-  :root{--bar:calc(74px + env(safe-area-inset-bottom,0px))}
+  :root{--bar:max(74px,calc(66px + var(--sb)))}
   body{padding-bottom:var(--bar)}
   body.fs{padding-bottom:0}
-  main{padding:12px 10px 24px}
-  .nav-band .band-inner{padding:7px 12px}
+  main{padding:12px calc(10px + var(--sr)) 24px calc(10px + var(--sl))}
+  .nav-band{padding-top:var(--st)}
+  .nav-band .band-inner{padding:7px calc(12px + var(--sr)) 7px calc(12px + var(--sl))}
   .nav-row{align-items:center;gap:10px}
   .nav-brand{flex:1;min-width:0;margin:0;gap:12px}
   .nav-brand img{height:36px}
@@ -484,7 +489,7 @@ nav button .ni{display:none}
   #cloudState{display:block;flex:0 1 auto;min-width:0;max-width:96px;margin:0;font-size:10.5px;line-height:1.2;text-align:right;white-space:normal}
   #cloudState:empty{display:none}
   .save-btn{margin:0;padding:9px 12px;font-size:13px}
-  .nav-row nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:var(--bar);flex:none;flex-wrap:nowrap;gap:0;align-items:flex-start;padding:6px 3px 0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -3px 14px rgba(16,30,60,.12);overflow:visible}
+  .nav-row nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:var(--bar);flex:none;flex-wrap:nowrap;gap:0;align-items:flex-start;padding:6px calc(3px + var(--sr)) 0 calc(3px + var(--sl));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -3px 14px rgba(16,30,60,.12);overflow:visible}
   nav button,nav button:hover,nav button.active{flex:1 1 0;min-width:0;padding:0;background:none;box-shadow:none;opacity:1;border-radius:10px;font-size:11px;line-height:1.2;font-weight:600;color:var(--text);text-align:center;white-space:nowrap;-webkit-tap-highlight-color:transparent}
   nav button.active{color:var(--blue);font-weight:800}
   nav button .lg{display:none}
@@ -504,7 +509,7 @@ nav button .ni{display:none}
 @media (max-width:360px){nav button,nav button:hover,nav button.active{font-size:10px}}
 /* telephone couche : barre moins haute */
 @media (max-width:800px) and (max-height:480px){
-  :root{--bar:calc(54px + env(safe-area-inset-bottom,0px))}
+  :root{--bar:calc(54px + var(--sb))}
   .nav-band{position:static}
   .nav-row nav{padding-top:3px}
   nav button .ni{width:30px;height:30px;border-width:2px;margin-bottom:2px}
@@ -532,11 +537,26 @@ nav button .ni{display:none}
 /* Classement du soir sur telephone : rang, nom, matchs, points, moyenne (le reste est dans la fiche du joueur) */
 @media screen and (max-width:600px){.rk tr>:nth-child(3),.rk tr>:nth-child(4),.rk tr>:nth-child(6),.rk tr>:nth-child(7),.rk tr>:nth-child(8){display:none}}
 
+/* telephone large couche : le bandeau de gauche evite l'encoche (aucun effet sur PC) */
+@media screen and (min-width:801px){
+  body{padding-left:calc(160px + var(--sl));padding-right:var(--sr)}
+  body.fs{padding-left:var(--sl)}
+  .nav-band{width:calc(160px + var(--sl));padding-left:var(--sl)}
+  .nav-band .band-inner{padding-bottom:calc(14px + var(--sb))}
+}
+@media (min-width:801px) and (max-height:500px){
+  .nav-band .band-inner{padding-top:8px;gap:6px}
+  .nav-brand{margin:0}.nb-txt{display:none}.nav-brand img{height:40px}
+  .nav-row nav{gap:1px}
+  nav button{padding:5px 10px;font-size:14px}
+  #saveState{display:none}
+}
 /* Ecran : badge du tour moins gros */
 .fx-tour{font-size:3vh;padding:.4vh 1vw;border-radius:10px}
 /* Ecran sur telephone (debout ou couche) : page qui defile au doigt, textes en taille fixe */
 @media (max-width:700px), (max-height:500px){
-  body.fx-on main{height:auto !important;overflow:visible;padding:10px}
+  body.fx-on main{height:auto !important;overflow:visible;padding:10px calc(10px + var(--sr)) 10px calc(10px + var(--sl))}
+  body.fs.fx-on main{padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb))}
   .fx{height:auto;gap:10px}
   .fx-head{gap:10px;flex-wrap:nowrap}
   .fx-head img{height:44px;padding:3px 5px;border-radius:9px}
@@ -607,10 +627,10 @@ body.tmr-soon .fx-next{display:block}
 .fx-next .ann-vs{color:#ff8a80;font-weight:900;text-transform:uppercase;font-size:.8em;margin:0 .3em}
 .fx-next .ann-sep{color:var(--yellow);margin:0 .6em}
 @keyframes annMarq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-@media (min-width:801px){body.view-ecran:not(.fs) .fx-next{left:160px}}
+@media (min-width:801px){body.view-ecran:not(.fs) .fx-next{left:calc(160px + var(--sl))}}
 /* Fenetres : podium et fiche joueur */
-.ov{position:fixed;inset:0;z-index:70;background:rgba(10,20,45,.62);display:grid;place-items:center;padding:16px;overflow:auto}
-.ov-box{background:var(--card);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px}
+.ov{position:fixed;inset:0;z-index:70;background:rgba(10,20,45,.62);display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));overflow:auto}
+.ov-box{background:var(--card);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);width:min(860px,100%);max-height:calc(100vh - 32px - var(--sb) - var(--st));overflow:auto;padding:20px 22px}
 .ov-box h3{margin:16px 0 6px;color:var(--blue)}
 .pf-stats{flex-wrap:wrap;gap:8px}
 .pf-stats .stat b small{font-size:.55em}

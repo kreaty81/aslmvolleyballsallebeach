@@ -57,12 +57,16 @@ h2{font-size:19px;margin:2px 2px 10px}
 .tm .win{color:var(--green);flex:none;font-weight:800}
 .vs{margin:0;text-align:center;color:#D62828;font-weight:900;font-size:13px;letter-spacing:.3em}
 mark{background:#FFD21F;color:#14213D;border-radius:6px;padding:0 5px}
-.off{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:var(--muted)}.note{font-size:13px;margin:0 2px 14px}
+.tp{display:inline-block;background:#FFD21F;color:#14213D;font-size:16px;font-weight:900;letter-spacing:0;line-height:1.2;padding:5px 11px;border-radius:999px;white-space:nowrap}.court h3 span .tp{margin-left:10px;vertical-align:.12em}
+.next,.done{border:2px solid #0B4AA8}.next{border-color:#FFD21F}
+.off{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:2px solid #D62828}.off b{background:#D62828;color:#fff;font-weight:900;padding:5px 13px;border-radius:999px}
+.me.rp{background:#D62828}.me.rp .big{color:#fff}
+.done h3{font-size:18px;letter-spacing:.03em;white-space:nowrap}.done .tp,.done .res{font-size:14px;padding:5px 9px}.note{font-size:13px;margin:0 2px 14px}
 .hd{margin:0 2px 8px;font-size:19px;font-weight:800}
 .court h3{align-items:center;gap:10px}.court h3 small{font-size:14px;font-weight:700;letter-spacing:0;opacity:.92}.court h3 span small{margin-left:10px}
 .now h3{font-size:28px;padding:11px 14px}.now .code{width:46px;height:46px;font-size:27px}.now ul{font-size:24px}
 .res{padding:5px 12px;border-radius:999px;font-size:15px;font-weight:800;letter-spacing:0;white-space:nowrap;background:#fff;color:#0B2A66}.res.w{background:#178A4F;color:#fff}.res.l{background:#fff;color:#D62828}
-@media (max-width:360px){.tm{gap:8px;padding:7px 8px}.tm ul{gap:3px 6px;font-size:18px}.now ul{font-size:18px}.now .code{width:40px;height:40px;font-size:23px}}
+@media (max-width:360px){.court h3{font-size:18px;padding:9px 10px;gap:6px}.now h3{font-size:24px}.tp{font-size:14px;padding:4px 8px}.court h3 span .tp{margin-left:6px}.res{font-size:14px;padding:4px 8px}.done h3{font-size:15px}.done .tp,.done .res{font-size:12.5px;padding:4px 7px}.tm{gap:8px;padding:7px 8px}.tm ul{gap:3px 6px;font-size:18px}.now ul{font-size:18px}.now .code{width:40px;height:40px;font-size:23px}}
 #rf{flex:none;border:0;border-radius:12px;background:#FFD21F;color:#14213D;font-weight:800;font-size:15px;padding:9px 12px;cursor:pointer;touch-action:manipulation;white-space:nowrap}#rf i{font-style:normal;display:inline-block;font-size:19px;line-height:1}#rf.on i{animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 @media (max-width:480px){#clock:not(:empty)~#rf span{display:none}}
 .now.new{animation:pop .7s ease-out 2}
@@ -84,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 <header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span><button type="button" id="rf" aria-label="Actualiser"><i aria-hidden="true">⟳</i> <span>Actualiser</span></button></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.5 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.6 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
@@ -205,7 +209,7 @@ function hero() {
     if (p && !p.rest) {
       const r = p.c.r, win = r && r !== 'N' && (r === 'A') === (p.s === 'a'), sc = p.c.s ? ` ${p.s === 'a' ? p.c.s.join(' – ') : p.c.s.slice().reverse().join(' – ')}` : '';
       out += `<p class="hd">Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}${c.ok ? ' · terminé' : ' · en cours'}</p>` + court(`now${fresh}${c.ok ? '' : r ? ' played' : ' live'}`, `TERRAIN ${p.i + 1}`, r ? `<span class="res ${r === 'N' ? '' : win ? 'w' : 'l'}">${r === 'N' ? 'Match nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>` : '', p.c.a, p.c.b) + scoreBox(p);
-    } else out += `<div class="card me${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
+    } else out += `<div class="card me${p ? ' rp' : ''}${fresh}"><p>Tour ${c.t}${c.h ? ' · ' + esc(c.h) : ''}</p><div class="big rest">${p ? 'Au repos' : 'Pas dans ce tour'}</div><p>${p ? 'Tu ne joues pas ce tour-ci.' : 'Vois avec un organisateur si tu devrais jouer.'}</p></div>`;
   }
   return out;
 }
@@ -217,7 +221,7 @@ function coming() { // mes matchs a venir, meme presentation que l'Ecran
   const l = planned(), hd = (t, h) => `Tour ${t}${h ? ' · ' + esc(h) : ''}`;
   return `<h2>Mes matchs à venir</h2>${l.length ? l.map(([t, h, cs]) => {
     const i = cs.findIndex(c => c[1].includes(me) || c[3].includes(me)), c = cs[i];
-    return c ? court('next', `TERRAIN ${i + 1}`, `<small>${hd(t, h)}</small>`, [c[0], sexed(c[1])], [c[2], sexed(c[3])]) : `<div class="card off"><b>${hd(t, h)}</b><span>Au repos</span></div>`;
+    return c ? court('next', `TERRAIN ${i + 1}`, `<span class="tp">${hd(t, h)}</span>`, [c[0], sexed(c[1])], [c[2], sexed(c[3])]) : `<div class="card off"><span class="tp">${hd(t, h)}</span><b>Au repos</b></div>`;
   }).join('') + '<p class="muted note">Les équipes peuvent changer si quelqu’un arrive ou part.</p>' : '<div class="card"><p class="muted">Pas encore préparés. Ils s’afficheront ici tout seuls.</p></div>'}`;
 }
 const sexed = l => { const m = new Map(data.rk.map(r => [r[1], r[2]])); (data.f || []).forEach(n => m.set(n, 'F')); (data.g || []).forEach(n => m.set(n, 'G')); return l.map(n => [n, m.get(n) || '']); };
@@ -233,7 +237,7 @@ function mine() { // mes matchs deja joues, le dernier en premier
   const l = (data.hs || []).filter(h => h[2].includes(me) || h[3].includes(me)).reverse();
   return `<h2>Mes matchs joués</h2>${l.length ? l.map(h => {
     const a = h[2].includes(me), win = h[4] !== 'N' && (h[4] === 'A') === a, sc = h[5] ? ` ${(a ? h[5] : h[5].slice().reverse()).join(' – ')}` : '';
-    return court('done', `TERRAIN ${h[1]}<small>Tour ${h[0]}</small>`, `<span class="res ${h[4] === 'N' ? '' : win ? 'w' : 'l'}">${h[4] === 'N' ? 'Nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>`, [h[6] || 'A', sexed(h[2])], [h[7] || 'B', sexed(h[3])]);
+    return court('done', `TERRAIN ${h[1]}<span class="tp">Tour ${h[0]}</span>`, `<span class="res ${h[4] === 'N' ? '' : win ? 'w' : 'l'}">${h[4] === 'N' ? 'Nul' : win ? 'Gagné' : 'Perdu'}${sc}</span>`, [h[6] || 'A', sexed(h[2])], [h[7] || 'B', sexed(h[3])]);
   }).join('') : '<div class="card"><p class="muted">Tes matchs terminés s’afficheront ici.</p></div>'}`;
 }
 function ranking() {

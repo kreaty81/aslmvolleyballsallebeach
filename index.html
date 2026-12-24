@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.1';
+var APP_VERSION = '6.2';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -2591,6 +2591,19 @@ function beep(n) {
     }
   } catch (e) {}
 }
+// il reste 1 minute : deux « ding-dong » doux, bien differents des bips de fin
+function chime() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    [784, 587, 784, 587].forEach((f, i) => {
+      const t0 = actx.currentTime + i * 0.4 + (i > 1 ? 0.35 : 0), o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.75);
+      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.8);
+    });
+  } catch (e) {}
+}
 function timerToggle() {
   const ti = timerInfo();
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
@@ -2614,7 +2627,7 @@ function syncWake(running) {
     navigator.wakeLock.request('screen').then(l => { wakeLock = l; wakeNext = 0; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; }); }).catch(() => {});
   } else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
 }
-let beepedFor = null, lastSoon = null;
+let beepedFor = null, lastSoon = null, lastRun = null;
 function timerTick() {
   const ti = timerInfo();
   syncWake(ti.mode === 'run');
@@ -2627,6 +2640,11 @@ function timerTick() {
   });
   document.querySelectorAll('[data-tbtn]').forEach(b => { b.textContent = { run: '⏸ Pause chrono', pause: '▶ Reprendre', end: '▶ Relancer', idle: '▶ Lancer le chrono' }[ti.mode]; });
   if (ti.mode === 'end' && state.timer && beepedFor !== state.timer.end) { beepedFor = state.timer.end; if (Date.now() - state.timer.end < 15000) beep(3); }
+  // une seule fois, quand le chrono passe sous 1 minute (pas si on ouvre l'appli ou reprend le chrono plus tard)
+  if (ti.mode === 'run') {
+    if (lastRun && lastRun.end === state.timer.end && lastRun.left > 60 && ti.left <= 60 && ti.left > 45) chime();
+    lastRun = { end: state.timer.end, left: ti.left };
+  } else if (ti.mode !== 'end') lastRun = null;
   // annonce du prochain tour : derniere minute, fin du match, ou tous les resultats saisis
   const c = state.current;
   const allDone = !!(c && !c.validated && Object.keys(c.results || {}).length >= c.teams.length / 2);

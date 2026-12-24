@@ -176,6 +176,11 @@ main{min-width:0}
 .tabs button{border:0;background:transparent;border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:600;color:var(--muted)}
 .tabs button.on{background:var(--card);color:var(--blue);box-shadow:var(--shadow)}
 .table-wrap{overflow-x:auto;max-width:100%}
+.stat b.sz-name{font-size:18px;line-height:1.25;color:var(--blue)}
+.sz-med{white-space:nowrap}
+.sz-ev{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.sz-ev div>b{display:inline-block}.sz-ev div>b::first-letter{text-transform:uppercase}
+@media (max-width:600px){.sz-ev{grid-template-columns:minmax(0,1fr) auto}.sz-ev>div:nth-child(2){grid-column:1/-1;grid-row:2}}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;background:var(--card);position:sticky;top:0}
@@ -720,6 +725,7 @@ function authLogout() {
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileBackup" accept=".json,application/json" hidden>
+<input type="file" id="fileEvening" accept=".json,application/json" multiple hidden>
 <input type="file" id="fileLogo" accept="image/*" hidden>
 
 <script>
@@ -780,7 +786,9 @@ function defaultState() {
     players: [],
     history: [],
     current: null,
-    plan: null
+    plan: null,
+    season: [],      // soirees terminees (voir buildEvening)
+    seasonRaw: null  // derniere soiree complete, pour pouvoir la rouvrir
   };
 }
 
@@ -806,6 +814,8 @@ function migrate(s) {
     history: Array.isArray(st.history) ? st.history : [],
     current: st.current || null,
     plan: st.plan && Array.isArray(st.plan.rounds) ? st.plan : null,
+    season: Array.isArray(st.season) ? st.season.filter(e => e && e.id && e.p && typeof e.p === 'object') : [],
+    seasonRaw: st.seasonRaw && Array.isArray(st.seasonRaw.history) ? st.seasonRaw : null,
     poll: undefined // sondage retire le 13/12/2026 : l'ancien lien n'est plus garde
   };
 }
@@ -1627,8 +1637,8 @@ function scoreShort(r) {
   return c === 'Ecart' ? `${fmtDiff(r.s)} d'écart / match` : c === 'Total' ? `${r.s.pts} pts` : `${fmtAvg(r.s.avg)} pts / match`;
 }
 // Podium : egalites departagees par l'ecart de points moyen, puis le nombre de matchs, puis le total de points
-function podiumRows(sex) {
-  const rows = Engine.ranking(state, sex, false).filter(r => r.s.m > 0);
+function podiumRows(sex, st) {
+  const rows = Engine.ranking(st || state, sex, false).filter(r => r.s.m > 0);
   const k = r => [r.rank, -(r.s.davg == null ? -1e9 : r.s.davg), -r.s.m, -r.s.pts];
   rows.sort((a, b) => { const x = k(a), y = k(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
   rows.forEach((r, i) => { r.prank = i && k(r).join() === k(rows[i - 1]).join() ? rows[i - 1].prank : i + 1; });
@@ -1722,7 +1732,208 @@ function pdConfetti() {
 }
 function overlays() { return ui.podium ? renderPodium() : ui.playerCard ? playerFile(ui.playerCard) : ''; }
 
+/* =====================================================================
+   Saison : chaque soiree terminee est gardee en resume (bilan de chaque joueur), le classement les additionne.
+   Soiree = { id, date, batch, tours, matches, p: { nom: [matchs, V, N, D, matchs avec score, ecart, 'F'/'G'] }, pod: [[1ers], [2es], [3es]] }
+   ===================================================================== */
+const nmKey = n => noAccents(n).toLocaleLowerCase('fr').trim();
+// Si on a oublie de terminer une soiree, les tours de deux jours differents sont separes (plus de 8 h entre deux tours).
+function eveningGroups(history) {
+  const groups = []; let last = null;
+  for (const r of history || []) {
+    if (!r || !Array.isArray(r.players)) continue;
+    const t = r.stamp ? Date.parse(r.stamp) : NaN;
+    if (!groups.length || (Number.isFinite(t) && last != null && Math.abs(t - last) > 8 * 3600e3)) groups.push([]);
+    groups[groups.length - 1].push(r);
+    if (Number.isFinite(t)) last = t;
+  }
+  return groups;
+}
+function buildEvening(rows, batch, sexOf) {
+  const names = [...new Set(rows.flatMap(r => r.players))];
+  const players = names.map(name => ({ name, sex: sexOf(name) || '', present: true }));
+  const st = { players, history: rows, settings: state.settings };
+  const stats = Engine.stats(st), p = {};
+  players.forEach(x => { const s = stats.get(x.name); p[x.name] = [s.m, s.v, s.n, s.d, s.sm, s.diff, x.sex === 'Fille' ? 'F' : x.sex === 'Garcon' ? 'G' : '']; });
+  const pr = podiumRows('', st);
+  const first = rows.find(r => r.stamp);
+  const id = first ? first.stamp : 'sans-date-' + rows.length + '-' + names.slice(0, 4).join('|');
+  return { id, date: first ? first.stamp : null, batch, tours: new Set(rows.map(r => r.tour)).size, matches: rows.length / 2, p,
+    pod: [1, 2, 3].map(k => pr.filter(r => r.prank === k).map(r => r.p.name)) };
+}
+const sexNow = n => (playerByName(n) || {}).sex;
+// Reunit deux listes de soirees : la meme soiree n'est comptee qu'une fois (on garde la plus complete)
+function mergeSeason(a, b) {
+  const m = new Map();
+  for (const e of [...(a || []), ...(b || [])]) { const o = m.get(e.id); if (!o || e.matches > o.matches) m.set(e.id, e); }
+  return [...m.values()].sort((x, z) => String(x.date || '').localeCompare(String(z.date || '')));
+}
+// Soirees terminees + soiree en cours (jamais deux fois la meme)
+function seasonEvenings() {
+  const live = eveningGroups(state.history).map(g => ({ ...buildEvening(g, null, sexNow), live: true }));
+  const ids = new Set(live.map(e => e.id));
+  return [...state.season.filter(e => !ids.has(e.id)), ...live];
+}
+const seasonNeed = n => Math.max(1, Math.ceil(n / 3));
+function seasonRanking(sex) {
+  const evs = seasonEvenings(), P = state.settings.pts, all = new Map();
+  for (const e of evs) for (const [name, t] of Object.entries(e.p)) {
+    let r = all.get(name);
+    if (!r) { const q = playerByName(name); r = { name, sex: q ? q.sex : t[6] === 'F' ? 'Fille' : t[6] === 'G' ? 'Garcon' : '', e: 0, m: 0, v: 0, n: 0, d: 0, medals: [0, 0, 0] }; all.set(name, r); }
+    r.e++; r.m += t[0]; r.v += t[1]; r.n += t[2]; r.d += t[3];
+    (e.pod || []).forEach((g, k) => { if (!e.live && g.includes(name)) r.medals[k]++; });
+  }
+  const avg = state.settings.seasonCrit === 'Moyenne', need = seasonNeed(evs.length);
+  const rows = [...all.values()].filter(r => r.m > 0);
+  for (const r of rows) {
+    r.pts = r.v * (Number(P.Victoire) || 0) + r.n * (Number(P.Nul) || 0) + r.d * (Number(P.Defaite) || 0);
+    r.avg = r.pts / r.m; r.ok = !avg || r.e >= need;
+    r.key = avg ? (r.ok ? 1e12 : 0) + Math.round(r.avg * 1000) * 1e6 + r.pts : r.pts * 1e6 - r.m;
+  }
+  const out = rows.filter(r => !sex || r.sex === sex).sort((a, b) => b.key - a.key || a.name.localeCompare(b.name, 'fr'));
+  out.forEach(r => { r.rank = r.ok ? 1 + out.filter(o => o.key > r.key).length : null; });
+  return out;
+}
+const evDate = (e, o) => e.date ? new Date(e.date).toLocaleDateString('fr-FR', o || { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Date inconnue';
+const evWinner = e => { const g = (e.pod || [])[0] || []; return !g.length ? '–' : g.length > 3 ? `${g.length} ex æquo` : g.join(' et '); };
+
+function closeEvening() {
+  if (!state.history.length) { toast('Aucun tour validé : rien à ajouter à la saison.', true); return; }
+  const c = state.current, open = c && !c.validated && Object.keys(c.results || {}).length;
+  const groups = eveningGroups(state.history), nT = new Set(state.history.map(r => r.tour)).size;
+  if (!confirm(`Terminer la soirée et l'ajouter à la saison ?\n${nT} tour${nT > 1 ? 's' : ''} validé${nT > 1 ? 's' : ''}${groups.length > 1 ? `, sur ${groups.length} soirées différentes` : ''}. Le classement de la soirée repart à zéro, les joueurs et les réglages sont gardés.${open ? `\n\nAttention : le tour ${c.tour} n'est pas validé, ses résultats ne compteront pas.` : ''}`)) return;
+  const batch = 'c' + Date.now();
+  const evs = groups.map(g => buildEvening(g, batch, sexNow));
+  commit(() => {
+    const ids = new Set(evs.map(e => e.id));
+    state.season = mergeSeason(state.season.filter(e => !ids.has(e.id)), evs);
+    state.seasonRaw = { batch, history: state.history, current: state.current, plan: state.plan };
+    state.history = []; state.current = null; state.plan = null; state.timer = null;
+  });
+  ui.rankMode = 'saison'; ui.shareText = ''; go('classement');
+  const saved = autoBackupOn();
+  if (saved) try { download(`sauvegarde_aslm_beach_${today()}_saison.json`, JSON.stringify(state, null, 1), 'application/json'); } catch (e) {}
+  toast(`Soirée ajoutée à la saison.${saved ? ' 💾 Sauvegarde dans Téléchargements.' : ''}`);
+}
+function reopenEvening() {
+  const R = state.seasonRaw; if (!R) return;
+  if (state.history.length) { toast('Une nouvelle soirée est déjà commencée : impossible de rouvrir l’ancienne.', true); return; }
+  if (!confirm('Rouvrir la dernière soirée ?\nElle sort de la saison jusqu’à ce que tu la termines à nouveau.')) return;
+  commit(() => {
+    state.season = state.season.filter(e => e.batch !== R.batch);
+    state.history = R.history; state.current = R.current || null; state.plan = R.plan || null; state.seasonRaw = null;
+  });
+  ui.rankMode = ''; render();
+  toast('Soirée rouverte');
+}
+function deleteEvening(id) {
+  const e = state.season.find(x => x.id === id); if (!e) return;
+  if (!confirm(`Enlever la soirée du ${evDate(e)} de la saison ?\nSes ${e.matches} matchs ne compteront plus.`)) return;
+  commit(() => {
+    state.season = state.season.filter(x => x !== e);
+    if (state.seasonRaw && state.seasonRaw.batch === e.batch) state.seasonRaw = null;
+  });
+  toast('Soirée enlevée de la saison');
+}
+function newSeason() {
+  const n = state.season.length;
+  if (!confirm(`Commencer une nouvelle saison ?\n${n} soirée${n > 1 ? 's' : ''} terminée${n > 1 ? 's' : ''} : effacée${n > 1 ? 's' : ''} du classement de la saison. Les joueurs et la soirée en cours sont gardés.\n\nConseil : clique d’abord sur 💾 Sauvegarder.`)) return;
+  commit(() => { state.season = []; state.seasonRaw = null; });
+  toast('Nouvelle saison commencée');
+}
+// Ouvrir une sauvegarde : tout est remplace, sauf la saison, ou les soirees des deux cotes sont reunies
+function openBackup(data) {
+  const cur = state.season;
+  commit(() => { state = migrate(data); state.season = mergeSeason(state.season, cur); });
+  toast('Sauvegarde ouverte');
+}
+// Ajoute a la saison les soirees contenues dans une ancienne sauvegarde, sans toucher au reste
+function eveningsFromBackup(data) {
+  const byKey = new Map(state.players.map(p => [nmKey(p.name), p.name]));
+  const old = new Map([...((rosterData || {}).renames2 || []), ...((rosterData || {}).dup || [])].map(([o, n]) => [nmKey(o), n]));
+  const canon = n => byKey.get(nmKey(n)) || old.get(nmKey(n)) || normName(n);
+  const theirs = new Map((data.players || []).filter(p => p && p.name).map(p => [canon(p.name), p.sex]));
+  const sexOf = n => sexNow(n) || theirs.get(n);
+  const live = eveningGroups(data.history).map(g => buildEvening(g.map(r => ({ ...r, players: r.players.map(canon) })), null, sexOf));
+  const past = migrate({ season: data.season }).season.map(e => {
+    const p = {};
+    for (const [n, t] of Object.entries(e.p)) { const k = canon(n), o = p[k]; p[k] = o ? t.map((v, i) => i < 6 ? v + o[i] : v || o[i]) : t; }
+    return { ...e, batch: null, p, pod: (e.pod || []).map(g => g.map(canon)) };
+  });
+  return [...past, ...live];
+}
+async function addEvenings(files) {
+  let found = [], bad = 0;
+  for (const f of files) {
+    try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.players)) throw new Error('format'); found.push(...eveningsFromBackup(d)); } catch (e) { bad++; }
+  }
+  const known = new Map(seasonEvenings().map(e => [e.id, e.matches]));
+  found = mergeSeason([], found).filter(e => !(known.get(e.id) >= e.matches));
+  if (found.length) commit(() => { state.season = mergeSeason(state.season, found); });
+  toast((found.length ? `${found.length} soirée${found.length > 1 ? 's' : ''} ajoutée${found.length > 1 ? 's' : ''} à la saison.` : 'Aucune nouvelle soirée dans ce fichier.') + (bad ? ` ${bad} fichier${bad > 1 ? 's' : ''} illisible${bad > 1 ? 's' : ''}.` : ''), !found.length);
+}
+function seasonMessage() {
+  const evs = seasonEvenings(), rows = seasonRanking(''), medal = ['🥇', '🥈', '🥉'], avg = state.settings.seasonCrit === 'Moyenne';
+  const sc = r => avg ? `${fmtAvg(r.avg)} pts/match (${r.e} soirée${r.e > 1 ? 's' : ''})` : `${r.pts} pts (${r.e} soirée${r.e > 1 ? 's' : ''})`;
+  const top = x => x.filter(r => r.rank && r.rank <= 3);
+  const lines = ['🏐 *ASLM Beach&Salle – Classement de la saison*', `📅 ${evs.length} soirée${evs.length > 1 ? 's' : ''} · ${rows.length} joueurs · ${evs.reduce((s, e) => s + e.matches, 0)} matchs`, '', '🏆 *Podium de la saison*'];
+  top(rows).forEach(r => lines.push(`${medal[r.rank - 1]} ${r.name} – ${sc(r)}`));
+  for (const [sex, t] of [['Fille', '👩 *Filles*'], ['Garcon', '👨 *Garçons*']]) { const g = top(seasonRanking(sex)); if (g.length) lines.push('', `${t} : ` + g.map(r => `${medal[r.rank - 1]} ${r.name}`).join(' · ')); }
+  return lines.join('\n');
+}
+function exportSeason() {
+  const data = [['Rang', 'Nom', 'Sexe', 'Soirees', 'Matchs', 'Victoires', 'Nuls', 'Defaites', 'Points', 'Moyenne', 'Or', 'Argent', 'Bronze']]
+    .concat(seasonRanking(ui.rankTab).map(r => [r.rank || '', r.name, SEX_LABEL[r.sex] || '', r.e, r.m, r.v, r.n, r.d, r.pts, r.avg.toFixed(2).replace('.', ','), ...r.medals]));
+  download(`classement_saison_${today()}.csv`, csv(data), 'text/csv;charset=utf-8');
+}
+function rankModeTabs() {
+  const b = (v, l) => `<button class="${(ui.rankMode || '') === v ? 'on' : ''}" data-action="rankMode" data-v="${v}">${l}</button>`;
+  return `<div class="tabs no-print" role="tablist" aria-label="Soirée ou saison">${b('', '🏐 Ce soir')}${b('saison', '📅 Saison')}</div>`;
+}
+function shareBox() {
+  return ui.shareText ? `<div class="card stack no-print" style="background:var(--yellow-soft)"><b>Message prêt à coller dans WhatsApp</b>
+      <textarea id="shareText" rows="14" style="width:100%;font:14px/1.4 system-ui,sans-serif">${esc(ui.shareText)}</textarea>
+      <div class="row"><button class="btn primary" data-action="copyShare">📋 Copier le message</button><button class="btn" data-action="closeShare">Fermer</button></div></div>` : '';
+}
+function renderSeason() {
+  const evs = seasonEvenings(), rows = seasonRanking(ui.rankTab), avg = state.settings.seasonCrit === 'Moyenne', need = seasonNeed(evs.length);
+  const add = '<button class="btn" data-action="seasonAdd">➕ Ajouter une ancienne soirée</button>';
+  const reopen = state.seasonRaw && !state.history.length ? '<button class="btn" data-action="reopenEvening">↩ Rouvrir la dernière soirée</button>' : '';
+  if (!evs.length) return `<div class="stack"><div>${rankModeTabs()}</div><div class="card empty"><h2>La saison commence</h2>
+    <p class="muted">À la fin de chaque soirée, clique sur « 🏁 Terminer la soirée » : ses résultats s’additionnent ici.</p><div class="row" style="justify-content:center">${add}</div></div></div>`;
+  const tab = (v, l) => `<button class="${ui.rankTab === v ? 'on' : ''}" data-action="rankTab" data-v="${v}">${l}</button>`;
+  const best = sex => { const g = seasonRanking(sex).filter(r => r.rank === 1); return !g.length ? '–' : g.length > 2 ? `${g.length} ex æquo` : g.map(r => esc(r.name)).join(' et '); };
+  const all = seasonRanking(''), maxE = Math.max(...all.map(r => r.e)), faithful = all.filter(r => r.e === maxE);
+  const stat = (l, v) => `<div class="stat"><b class="sz-name">${v}</b><span>${l}</span></div>`;
+  const body = rows.map(r => `<tr class="${r.rank && r.rank <= 3 ? 'p' + r.rank : ''}"><td class="num rank">${r.rank || '–'}</td><td>${esc(r.name)}</td><td class="num"><b>${r.pts}</b></td>
+      <td class="num">${r.e}</td><td class="num">${r.m}</td><td class="num">${r.v}</td><td class="num">${r.n}</td><td class="num">${r.d}</td>
+      <td class="num">${fmtAvg(r.avg)}</td><td class="sz-med">${['🥇', '🥈', '🥉'].map((x, k) => r.medals[k] ? `${x}${r.medals[k] > 1 ? '×' + r.medals[k] : ''}` : '').join(' ')}</td></tr>`).join('');
+  const list = [...evs].reverse().map(e => `<div class="sz-ev"><div><b>${esc(evDate(e))}</b>${e.live ? ' <span class="chip">en cours</span>' : ''}
+      <div class="muted small">${e.tours} tour${e.tours > 1 ? 's' : ''} · ${Object.keys(e.p).length} joueurs · ${e.matches} matchs</div></div>
+      <div>${e.live ? '' : `🥇 ${esc(evWinner(e))}`}</div>${e.live ? '<span></span>' : `<button class="btn no-print" data-action="delEvening" data-i="${state.season.indexOf(e)}" aria-label="Enlever la soirée du ${esc(evDate(e))}">Enlever</button>`}</div>`).join('');
+  return `<div class="stack"><div>${rankModeTabs()}</div><div class="card stack">
+    <div class="row">${stat('meilleur joueur', best(''))}${stat('meilleure fille', best('Fille'))}${stat(`présence la plus forte (${maxE} soirée${maxE > 1 ? 's' : ''})`, faithful.length > 2 ? `${faithful.length} joueurs` : faithful.map(r => esc(r.name)).join(' et '))}${stat(`soirée${evs.length > 1 ? 's' : ''} jouée${evs.length > 1 ? 's' : ''}`, evs.length)}</div>
+    <div class="row between">
+      <div class="tabs" role="tablist">${tab('', 'Général')}${tab('Fille', 'Filles')}${tab('Garcon', 'Garçons')}</div>
+      <div class="row no-print">
+        <select data-setting="seasonCrit" aria-label="Classer la saison"><option value="Total" ${avg ? '' : 'selected'}>Classé au total des points</option><option value="Moyenne" ${avg ? 'selected' : ''}>Classé à la moyenne par match</option></select>
+        <button class="btn accent" data-action="shareSeason">📱 Message WhatsApp</button>
+        <button class="btn" data-action="exportSeason">Exporter pour Excel</button>
+        <button class="btn" data-action="print">Imprimer</button>
+      </div>
+    </div>
+    <p class="muted small" style="margin:0">${avg ? `Moyenne de points par match. Il faut au moins ${need} soirée${need > 1 ? 's' : ''} pour avoir un rang.` : 'Total des points de toutes les soirées : venir souvent compte. À égalité, le moins de matchs passe devant.'}${state.history.length ? ' La soirée en cours est comprise.' : ''}</p>
+    ${shareBox()}
+    ${rows.length ? `<div class="table-wrap"><table>
+      <thead><tr><th class="num">Rang</th><th>Nom</th><th class="num">Points</th><th class="num">Soirées</th><th class="num">Matchs</th><th class="num">V</th><th class="num">N</th><th class="num">D</th><th class="num">Moyenne</th><th>Podiums</th></tr></thead>
+      <tbody>${body}</tbody></table></div>` : '<p class="muted">Aucun joueur dans ce classement.</p>'}
+  </div>
+  <div class="card stack"><div class="row between"><h2 style="margin:0">Les soirées</h2><div class="row no-print">${reopen}${add}</div></div>${list}
+    ${state.season.length ? '<div class="no-print"><button class="btn danger" data-action="newSeason">Commencer une nouvelle saison</button></div>' : ''}</div></div>`;
+}
+
 function renderRanking() {
+  if (ui.rankMode === 'saison') return renderSeason();
   const rows = Engine.ranking(state, ui.rankTab, ui.rankPresent);
   const crit = state.settings.criterion === 'Ecart' ? 'différence de points moyenne par match (score)' : state.settings.criterion === 'Total' ? 'total des points (à égalité, le moins de matchs passe devant)' : 'moyenne de points par match';
   const tab = (v, l) => `<button class="${ui.rankTab === v ? 'on' : ''}" data-action="rankTab" data-v="${v}">${l}</button>`;
@@ -1730,7 +1941,7 @@ function renderRanking() {
       <td class="num rank">${r.rank}</td><td><button class="namelink" data-action="playerCard" data-v="${esc(r.p.name)}" title="Voir la fiche du joueur">${esc(r.p.name)}</button></td><td>${LEVEL_LABEL[r.p.level]}</td><td>${SEX_LABEL[r.p.sex]}</td>
       <td class="num">${r.s.m}</td><td class="num">${r.s.v}</td><td class="num">${r.s.n}</td><td class="num">${r.s.d}</td>
       <td class="num"><b>${r.s.pts}</b></td><td class="num">${fmtAvg(r.s.avg)}</td><td class="num">${fmtDiff(r.s)}</td></tr>`).join('');
-  return `<div class="stack"><div class="card stack">
+  return `<div class="stack"><div>${rankModeTabs()}</div><div class="card stack">
     <div class="row between">
       <div class="tabs" role="tablist">${tab('', 'Général')}${tab('Fille', 'Filles')}${tab('Garcon', 'Garçons')}</div>
       <div class="row no-print">
@@ -1739,12 +1950,11 @@ function renderRanking() {
         <button class="btn accent" data-action="shareResults">📱 Message WhatsApp</button>
         <button class="btn" data-action="exportRanking">Exporter pour Excel</button>
         <button class="btn" data-action="print">Imprimer</button>
+        ${state.history.length ? '<button class="btn primary" data-action="closeEvening">🏁 Terminer la soirée</button>' : ''}
       </div>
     </div>
     <p class="muted small" style="margin:0">Classé à la ${crit}. Modifiable dans Réglages. Clique sur un nom pour voir la fiche du joueur.</p>
-    ${ui.shareText ? `<div class="card stack no-print" style="background:var(--yellow-soft)"><b>Message prêt à coller dans WhatsApp</b>
-      <textarea id="shareText" rows="14" style="width:100%;font:14px/1.4 system-ui,sans-serif">${esc(ui.shareText)}</textarea>
-      <div class="row"><button class="btn primary" data-action="copyShare">📋 Copier le message</button><button class="btn" data-action="closeShare">Fermer</button></div></div>` : ''}
+    ${shareBox()}
     ${rows.length ? `<div class="table-wrap"><table>
       <thead><tr><th class="num">Rang</th><th>Nom</th><th>Niveau</th><th>Sexe</th><th class="num">Matchs</th><th class="num">V</th><th class="num">N</th><th class="num">D</th><th class="num">Points</th><th class="num">Moyenne</th><th class="num" title="Différence de points moyenne par match">Écart</th></tr></thead>
       <tbody>${body}</tbody></table></div>` : '<p class="muted">Aucun joueur dans ce classement.</p>'}
@@ -1990,9 +2200,10 @@ function renderSettings() {
       <p class="muted small" style="margin:0">Tout est enregistré automatiquement dans ce navigateur. Exporte une copie de sécurité avant chaque tournoi, ou pour passer sur un autre appareil.</p>
       <div class="row"><button class="btn primary" data-action="exportBackup">Exporter une sauvegarde</button><button class="btn" data-action="importBackup">Ouvrir une sauvegarde</button></div>
     </div>
-    <div class="card stack"><h2>Remise à zéro</h2>
-      <div class="row"><button class="btn danger" data-action="resetTournament">Réinitialiser le tournoi</button><span class="muted small">Efface les tours et les résultats, garde les joueurs.</span></div>
-      <div class="row"><button class="btn danger" data-action="wipeAll">Tout effacer (sauf les joueurs)</button><span class="muted small">Efface les tours, les résultats et les réglages. La liste des joueurs (noms, sexes, niveaux) est gardée.</span></div>
+    <div class="card stack"><h2>Fin de soirée et remise à zéro</h2>
+      <div class="row"><button class="btn primary" data-action="closeEvening">🏁 Terminer la soirée</button><span class="muted small">À faire à la fin de chaque soirée : ses résultats s’ajoutent au classement de la saison, puis le tournoi repart à zéro.</span></div>
+      <div class="row"><button class="btn danger" data-action="resetTournament">Effacer la soirée sans la compter</button><span class="muted small">Pour un essai : les tours et les résultats sont perdus. Les joueurs, les réglages et la saison sont gardés.</span></div>
+      <div class="row"><button class="btn danger" data-action="wipeAll">Tout effacer (sauf les joueurs et la saison)</button><span class="muted small">Efface les tours, les résultats et les réglages.</span></div>
     </div>
   </div>`;
 }
@@ -2175,9 +2386,20 @@ function timerHTML(cls) {
   return `<div class="tmr-box ${cls || ''}"><span class="tmr" data-timer title="Chrono du match">${fmtClock(timerDur())}</span>
     <span class="tmr-ctl no-print"><button class="btn tmr-go" data-action="timerToggle" data-tbtn>▶ Lancer le chrono</button><button class="btn tmr-rs" data-action="timerReset" title="Remettre le chrono à zéro">↺</button></span></div>`;
 }
+// L'ecran ne se met pas en veille pendant l'affichage Ecran, le podium ou un match chronometre
+let wakeLock = null, wakeNext = 0;
+function syncWake(running) {
+  if (!navigator.wakeLock) return;
+  const want = !document.hidden && !document.documentElement.classList.contains('locked') && (running || view === 'ecran' || !!ui.podium);
+  if (want && !wakeLock && Date.now() >= wakeNext) {
+    wakeNext = Date.now() + 30000; // refuse (batterie faible...) : nouvel essai dans 30 s
+    navigator.wakeLock.request('screen').then(l => { wakeLock = l; wakeNext = 0; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; }); }).catch(() => {});
+  } else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
+}
 let beepedFor = null, lastSoon = null;
 function timerTick() {
   const ti = timerInfo();
+  syncWake(ti.mode === 'run');
   document.querySelectorAll('[data-timer]').forEach(el => {
     el.textContent = ti.mode === 'end' ? 'FIN DU MATCH' : fmtClock(ti.left);
     el.classList.toggle('run', ti.mode === 'run');
@@ -2247,6 +2469,16 @@ function renamePlayer(p, raw) {
   // tours deja prepares du planning
   if (state.plan) for (const rd of state.plan.rounds) { rd.teams.forEach(t => { t.players = t.players.map(rep); }); rd.bench = rd.bench.map(rep); rd.absents = (rd.absents || []).map(rep); }
   if (state.plan) state.plan.presentKey = presentKey();
+  for (const e of state.season) {
+    if (e.p[old]) { const t = e.p[old], o = e.p[n]; delete e.p[old]; e.p[n] = o ? t.map((v, i) => i < 6 ? v + o[i] : v || o[i]) : t; }
+    if (e.pod) e.pod = e.pod.map(g => [...new Set(g.map(rep))]);
+  }
+  const R = state.seasonRaw;
+  if (R) {
+    for (const r of R.history) { r.players = r.players.map(rep); if (r.bench) r.bench = r.bench.map(rep); if (r.absents) r.absents = r.absents.map(rep); }
+    for (const rd of [R.current, ...((R.plan && R.plan.rounds) || [])]) if (rd) { rd.teams.forEach(t => { t.players = t.players.map(rep); }); rd.bench = (rd.bench || []).map(rep); rd.absents = (rd.absents || []).map(rep); }
+    if (R.plan) R.plan.presentKey = state.players.filter(q => q.present).map(q => q.name).sort().join('|');
+  }
   return true;
 }
 
@@ -2332,6 +2564,7 @@ document.getElementById('saveBtn').addEventListener('click', exportBackup);
 
 function setSetting(path, raw) {
   const S = state.settings;
+  if (path === 'seasonCrit') { S.seasonCrit = raw === 'Moyenne' ? 'Moyenne' : 'Total'; return; }
   if (path === 'club') { state.club = raw.trim() || 'ASLM Volleyball'; return; }
   if (path === 'subtitle') { state.subtitle = raw.trim(); return; }
   if (path === 'criterion') { S.criterion = raw === 'Total' ? 'Total' : raw === 'Ecart' ? 'Ecart' : 'Moyenne'; return; }
@@ -2424,7 +2657,7 @@ $('#main').addEventListener('click', e => {
     case 'delPlayer': {
       const p = state.players[i]; if (!p) return;
       const m = Engine.stats(state).get(p.name).m;
-      const msg = m ? `Supprimer ${p.name} ? Ses ${m} matchs restent dans l'historique, mais il disparaît des classements.` : `Supprimer ${p.name} ?`;
+      const msg = m ? `Supprimer ${p.name} ? Ses ${m} matchs restent dans l'historique et la saison, mais il disparaît du classement de la soirée.` : `Supprimer ${p.name} ?`;
       if (confirm(msg)) commit(() => { state.players.splice(i, 1); });
       break;
     }
@@ -2435,6 +2668,14 @@ $('#main').addEventListener('click', e => {
     case 'importReplace': doImport(true); break;
     case 'example': commit(() => { state.players = examplePlayers(); }); toast('32 joueurs d’exemple ajoutés'); break;
     case 'rankTab': ui.rankTab = b.dataset.v; render(); break;
+    case 'rankMode': ui.rankMode = b.dataset.v; ui.shareText = ''; render(); break;
+    case 'closeEvening': closeEvening(); break;
+    case 'reopenEvening': reopenEvening(); break;
+    case 'delEvening': deleteEvening((state.season[i] || {}).id); break;
+    case 'newSeason': newSeason(); break;
+    case 'seasonAdd': $('#fileEvening').click(); break;
+    case 'shareSeason': ui.shareText = seasonMessage(); render(); copyShare(true); break;
+    case 'exportSeason': exportSeason(); break;
     case 'exportRanking': exportRanking(); break;
     case 'shareResults': shareResults(); break;
     case 'copyShare': copyShare(); break;
@@ -2453,18 +2694,18 @@ $('#main').addEventListener('click', e => {
     case 'exportBackup': exportBackup(); break;
     case 'importBackup': $('#fileBackup').click(); break;
     case 'resetTournament':
-      if (confirm('Réinitialiser le tournoi ?\nLes tours et résultats sont effacés. Les joueurs et réglages sont conservés.\n\nConseil : exporte une sauvegarde avant.')) {
+      if (confirm('Effacer la soirée en cours sans la compter ?\nSes tours et résultats sont perdus et n’iront pas dans la saison. Les joueurs, les réglages et la saison sont gardés.\n\nPour garder les résultats, utilise plutôt « Terminer la soirée ».')) {
         commit(() => { state.history = []; state.current = null; state.plan = null; });
-        toast('Tournoi remis à zéro');
+        toast('Soirée effacée');
       }
       break;
     case 'wipeAll':
-      if (confirm('Tout effacer : tours, résultats et réglages ?\nLa liste des joueurs (noms, sexes, niveaux) est conservée.\n\nConseil : clique d’abord sur 💾 Sauvegarder.')) {
+      if (confirm('Tout effacer : tours, résultats et réglages ?\nLa liste des joueurs et les soirées terminées de la saison sont conservées. La soirée en cours n’est pas comptée.\n\nConseil : clique d’abord sur 💾 Sauvegarder.')) {
         commit(() => {
-          const keep = { players: state.players.map(p => ({ ...p, present: true })), roster: state.roster, rosterSteps: state.rosterSteps };
+          const keep = { players: state.players.map(p => ({ ...p, present: true })), roster: state.roster, rosterSteps: state.rosterSteps, season: state.season };
           state = Object.assign(defaultState(), keep);
         });
-        toast('Tout a été effacé, sauf les joueurs');
+        toast('Tout a été effacé, sauf les joueurs et la saison');
       }
       break;
   }
@@ -2533,13 +2774,14 @@ $('#fileBackup').addEventListener('change', e => {
     try {
       const data = JSON.parse(fr.result);
       if (!data || !Array.isArray(data.players)) throw new Error('format');
-      if (!confirm(`Ouvrir cette sauvegarde ? ${data.players.length} joueurs, ${new Set((data.history || []).map(r => r.tour)).size} tours.\nLes données actuelles seront remplacées.`)) return;
-      commit(() => { state = migrate(data); });
-      toast('Sauvegarde ouverte');
+      if (!confirm(`Ouvrir cette sauvegarde ? ${data.players.length} joueurs, ${new Set((data.history || []).map(r => r.tour)).size} tours.\nLes données actuelles seront remplacées. Les soirées de la saison sont gardées et réunies.`)) return;
+      openBackup(data);
     } catch (err) { toast('Ce fichier n’est pas une sauvegarde valide.', true); }
   };
   fr.readAsText(f);
 });
+
+$('#fileEvening').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) addEvenings(fs); });
 
 $('#fileLogo').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';

@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.0'; // a augmenter a chaque nouvelle version
+var APP_VERSION = '5.1'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
 // Espace en ligne commun aux appareils relies (donnees chiffrees avant l'envoi). Vide = pas de partage.
 var CLOUD_URL = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app';
@@ -111,9 +111,7 @@ body.view-ecran .nav-brand{display:none}
   .nav-save{display:block;margin:0;text-align:center;white-space:normal}
   .save-btn{margin:0;padding:9px 8px;font-size:14px;border-radius:9px}
 }
-@media print{body{padding-left:0}}
-/* Telephone : menu sur une seule ligne qui defile */
-@media (max-width:600px){.nav-row{align-items:center;gap:8px}.nav-row nav{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{padding:8px 9px;font-size:14px;border-radius:9px}.nav-brand{margin-bottom:0}.nav-brand img{height:34px}.save-btn{padding:7px 9px;font-size:13px;white-space:nowrap}}
+@media print{body{padding-left:0 !important;padding-right:0 !important}}
 /* Couleurs du club dans la barre : textes jaunes, onglet ouvert en bouton jaune comme Sauvegarder */
 .nb-txt b{color:var(--yellow)}
 nav button{color:var(--yellow);opacity:.9}
@@ -151,7 +149,7 @@ main{min-width:0}
 .banner{border-radius:12px;padding:12px 16px;font-weight:600}
 .banner.ok{background:var(--green-soft);color:var(--green)}
 .banner.info{background:var(--yellow-soft)}
-.courts{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.courts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:14px}
 .court{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
 .court>header{background:var(--blue);color:#fff;padding:9px 14px;display:flex;justify-content:space-between;align-items:baseline}
 .court>header span{font-weight:800;font-size:16px}
@@ -467,24 +465,40 @@ body.view-joueurs .icon-btn{font-size:15px;padding:2px 6px}
 .fx-court.live .fx-ch{background:linear-gradient(100deg,#D62828 0%,#D62828 38%,#ff8a80 50%,#D62828 62%,#D62828 100%);background-size:250% 100%;animation:courtShine 2.4s linear infinite}
 .fx-court.live{animation:courtGlow 1.6s ease-in-out infinite}
 
-/* Telephone et tablette : menu en colonne derriere un bouton, sauvegarde en simple icone */
-.menu-btn{display:none}
+/* Telephone et tablette : le meme bandeau que sur PC, en colonne, mais a droite (sous le pouce) */
 @media (max-width:800px){
-  .nav-row{position:relative;align-items:center;gap:8px;padding-top:6px;padding-bottom:6px}
-  .nav-band .band-inner{padding-top:6px}
-  .nav-brand{margin:0}
-  .nav-brand img{height:34px}
-  .menu-btn{display:flex;align-items:center;gap:7px;flex:0 1 auto;min-width:0;height:36px;padding:0 12px;border:0;border-radius:9px;background:rgba(255,255,255,.12);color:var(--yellow);font-weight:800;font-size:14px;cursor:pointer;text-align:left}
-  .menu-btn .mb-ico{font-size:17px;line-height:1}
-  .menu-btn #menuCur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  body.menu-open .menu-btn{background:var(--yellow);color:#1D2433}
-  .nav-row nav{display:none}
-  body.menu-open .nav-row nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;position:absolute;top:calc(100% - 4px);left:var(--menu-x,12px);right:auto;width:max-content;min-width:170px;max-width:calc(100vw - 24px);z-index:30;background:var(--blue);padding:6px;border-radius:0 0 12px 12px;box-shadow:0 10px 20px rgba(0,0,0,.25);overflow:visible}
-  body.menu-open nav button{width:100%;text-align:left;font-size:15px;padding:8px 12px;border-radius:8px}
-  .save-btn{margin:0 0 0 auto;width:34px;height:34px;padding:0;font-size:17px;display:grid;place-items:center;flex:none;border-radius:9px}
-  .save-btn .sv-txt{display:none}
-  .nav-save{display:none}
+  :root{--band:calc(88px + env(safe-area-inset-right,0px))}
+  body{padding-right:var(--band)}
+  body.fs{padding-right:0}
+  main{padding:12px 10px 40px}
+  .nav-band{position:fixed;top:0;right:0;bottom:0;left:auto;width:var(--band);box-shadow:-2px 0 12px rgba(0,0,0,.18)}
+  .nav-band .band-inner{max-width:none;height:100%;padding:10px calc(5px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) 5px}
+  .nav-row{flex-direction:column;align-items:stretch;gap:8px}
+  .nav-brand{flex-direction:column;align-items:center;text-align:center;gap:7px;margin:0 0 2px}
+  .nav-brand img{height:48px;max-width:70px;padding:3px 5px;border-radius:9px}
+  .logo-btn .rf{width:20px;height:20px;font-size:13px;right:-6px;bottom:-5px}
+  .nb-txt{display:block}
+  .nb-txt b{font-size:12px;white-space:normal}
+  .nav-row nav{flex:1;flex-direction:column;flex-wrap:nowrap;gap:4px;min-height:0;overflow-x:hidden;overflow-y:auto}
+  nav button{flex:none;width:100%;min-height:42px;padding:6px 2px;border-radius:9px;font-size:13px;line-height:1.15;text-align:center;white-space:normal}
+  #cloudState{display:block;margin:0;font-size:10.5px;text-align:center;white-space:normal}
+  #cloudState:empty{display:none}
+  .save-btn{margin:0;padding:7px 2px;font-size:11.5px;line-height:1.2;white-space:normal;border-radius:9px}
+  .save-btn .sv-txt{display:block}
+  .toast{left:calc((100% - var(--band)) / 2);max-width:calc(100% - var(--band) - 20px);width:max-content}
+  body.fs .toast{left:50%}
+  body.view-ecran:not(.fs) .fx-next{right:var(--band)}
+  #main .row,#main .row>*,#main select{min-width:0;max-width:100%}
+  #main .card{padding:14px 12px}
+  #main .table-wrap th,#main .table-wrap td{padding-left:5px;padding-right:5px}
+  body .fx-tmr .tmr-ctl{display:none}
 }
+@media (max-width:480px){
+  body:not(.fs) .fx-title{display:none}
+  body:not(.fs) .fx-btns{margin-left:auto}
+}
+/* telephone couche : tout tient en hauteur */
+@media (max-width:800px) and (max-height:480px){.nb-txt{display:none}.nav-brand img{height:34px}.nav-row nav{gap:2px}nav button{min-height:32px;padding:3px 2px}}
 
 /* Ecran : badge du tour moins gros */
 .fx-tour{font-size:3vh;padding:.4vh 1vw;border-radius:10px}
@@ -640,7 +654,7 @@ body.tmr-soon .fx-next{display:block}
 @media (max-width:700px), (max-height:500px){
   .fx-tmr .tmr{font-size:20px;padding:3px 8px;min-width:0}
   .fx-tmr .tmr.end{font-size:13px}
-  .fx-tmr .tmr-ctl{display:none}
+  body .fx-tmr .tmr-ctl{display:none}
   .fx-title{min-width:0;overflow:hidden}
   .fx-title b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .fx-tour{white-space:nowrap}
@@ -734,7 +748,6 @@ function authLogout() {
 <div class="top nav-band">
   <div class="band-inner nav-row">
     <div class="nav-brand"><button type="button" class="logo-btn" data-refresh title="Actualiser" aria-label="Actualiser"><img id="logo" alt="Logo du club"><span class="rf" aria-hidden="true">⟳</span></button><div class="nb-txt"><b id="clubName"></b><span id="clubSub"></span></div></div>
-    <button type="button" id="menuBtn" class="menu-btn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="nav"><span class="mb-ico" aria-hidden="true">☰</span><span id="menuCur"></span></button>
     <nav id="nav" aria-label="Sections">
       <button data-view="reglages">Réglages</button>
       <button data-view="joueurs">Joueurs</button>
@@ -1463,8 +1476,6 @@ function renderHeader() {
   const gl = document.getElementById('gateLogo');
   if (gl && gl.dataset.src !== want) { gl.dataset.src = want; gl.onerror = () => { gl.onerror = null; gl.src = FALLBACK_LOGO; }; gl.src = want; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  const cur = document.querySelector(`#nav button[data-view="${view}"]`), mc = $('#menuCur');
-  if (mc) mc.textContent = cur ? cur.textContent : 'Menu';
   $('#saveState').textContent = !storageOk ? 'Sauvegarde auto indisponible'
     : lastSaved ? 'Enregistré à ' + lastSaved.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Sauvegarde automatique';
 }
@@ -2251,8 +2262,7 @@ function render() {
   document.body.classList.toggle('view-joueurs', view === 'joueurs');
   // hauteur disponible sous la barre des onglets (Ecran hors plein ecran)
   const nb = document.querySelector('.nav-band');
-  const side = window.matchMedia('(min-width:801px)').matches; // barre a gauche : toute la hauteur est disponible
-  document.body.style.setProperty('--fxh', view === 'ecran' && nb ? (window.innerHeight - (side ? 0 : nb.offsetHeight)) + 'px' : '100vh');
+  document.body.style.setProperty('--fxh', view === 'ecran' && nb ? window.innerHeight + 'px' : '100vh');
   renderHeader();
   const views = { tour: renderTour, joueurs: renderPlayers, classement: renderRanking, historique: renderHistory, ecran: renderScreen, reglages: renderSettings };
   if (!views[view]) view = 'tour';
@@ -2650,12 +2660,9 @@ function examplePlayers() {
    Evenements
    ===================================================================== */
 try { matchMedia(FX_PHONE).addEventListener('change', () => { if (view === 'ecran') render(); }); } catch (e) {}
-$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) { setMenu(false); go(b.dataset.view); } });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 // Menu telephone : le bouton ouvre / ferme la liste des onglets ; un clic ailleurs la ferme
-function setMenu(open) { const mb = $('#menuBtn'), nv = $('#nav'); if (open && mb && nv) nv.style.setProperty('--menu-x', mb.offsetLeft + 'px'); document.body.classList.toggle('menu-open', open); const m = $('#menuBtn'); if (m) m.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-$('#menuBtn').addEventListener('click', e => { e.stopPropagation(); setMenu(!document.body.classList.contains('menu-open')); });
-document.addEventListener('click', e => { if (document.body.classList.contains('menu-open') && !e.target.closest('#nav, #menuBtn')) setMenu(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { setMenu(false); if (ui.podium || ui.playerCard) { ui.podium = false; ui.playerCard = null; render(); } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (ui.podium || ui.playerCard) { ui.podium = false; ui.playerCard = null; render(); } } });
 
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-action]');

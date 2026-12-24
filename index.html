@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '5.5';
+var APP_VERSION = '5.6';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -764,7 +764,7 @@ body.tmr-soon .fx-next{display:block}
   var same = function (a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); };
   window.gateMenu = function () {
     var last = ''; try { last = localStorage.getItem(LAST_KEY) || ''; } catch (e) {}
-    var names = BUREAU.slice(); if (last && !names.some(function (n) { return same(n, last); })) names.unshift(last);
+    var names = ['Kreaty'].concat(BUREAU); if (last && !names.some(function (n) { return same(n, last); })) names.unshift(last);
     who.textContent = ''; who.add(new Option('Choisis ton nom…', ''));
     names.forEach(function (n) { who.add(new Option(n, n)); }); who.add(new Option('Autre…', '*'));
     usr.value = last; sync();
@@ -2947,7 +2947,7 @@ const toHex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2,
 const unHex = t => Uint8Array.from(t.match(/../g) || [], x => parseInt(x, 16));
 const bytes64 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); };
 const listKey = () => { try { return localStorage.getItem(LIST_KEY) || sessionStorage.getItem(LIST_KEY); } catch (e) { return null; } };
-const isMainAccount = () => { try { return !localStorage.getItem(ACCOUNT_KEY); } catch (e) { return true; } };
+const isMainAccount = () => { try { const c = localStorage.getItem(ACCOUNT_KEY); return !c || c.toLowerCase() === 'kreaty'; } /* Kreaty = l'organisateur, meme avec un compte ajoute */ catch (e) { return true; } };
 async function cloudSub(hex, label) {
   const a = unHex(hex), b = new TextEncoder().encode(label), c = new Uint8Array(a.length + b.length);
   c.set(a); c.set(b, a.length); return crypto.subtle.digest('SHA-256', c);

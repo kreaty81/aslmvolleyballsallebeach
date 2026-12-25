@@ -88,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:6px 12px}
 <header><div class="in"><img src="../icons/icon-192.png" alt=""><b id="club">Tournoi ASLM</b><span id="clock" role="timer"></span><button type="button" id="rf" aria-label="Actualiser"><i aria-hidden="true">⟳</i> <span>Actualiser</span></button></div></header>
 <div id="net" role="status">Pas d’internet : affichage peut-être en retard.</div>
 <main id="m"><div class="card c0"><p>Chargement…</p></div></main>
-<footer>Tournoi ASLM · Version 6.6 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
+<footer>Tournoi ASLM · Version 6.7 · Logiciel créé par MGI<br>© 2026 MGI · Tous droits réservés</footer>
 <script>
 'use strict';
 const URL_BASE = 'https://aslm-beach-salle-default-rtdb.europe-west1.firebasedatabase.app', K_CODE = 'aslm-joueurs-code', K_ME = 'aslm-joueurs-moi', K_LAST = 'aslm-joueurs-dernier';
@@ -264,7 +264,7 @@ function draw() {
 function clock() {
   const el = $('#clock'), t = data && data.tm, f = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   if (!t) { el.textContent = ''; el.className = ''; return; }
-  const left = t.end ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : t.left;
+  const left = t.end ? Math.max(0, Math.ceil((t.end - Math.max(Date.now(), t.go || 0)) / 1000)) : t.left;
   el.textContent = left ? f(left) : 'Terminé'; el.className = !left ? 'end' : t.end ? (left <= 60 ? 'soon' : 'run') : '';
 }
 setInterval(clock, 500);

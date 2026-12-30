@@ -14,7 +14,7 @@
 <meta name="author" content="MGI">
 <meta name="copyright" content="© 2026 MGI">
 <script>/* Page de connexion : l'appli reste cachee tant qu'on n'est pas connecte sur cet appareil */
-var APP_VERSION = '6.8';
+var APP_VERSION = '6.9';
 var BUREAU = ['Christian', 'Arnaud', 'Jeff', 'Odessa', 'Xavier', 'Jennifer']; // menu de la page de connexion
 var LAST_KEY = 'aslm-beach-dernier'; // a augmenter a chaque nouvelle version
 var AUTH_KEY = 'aslm-beach-auth', LIST_KEY = 'aslm-beach-liste', AUTH_HASH = '28f345fb9a222ed00c2350d974a4bfdf7b7a59e0a9e13a215d04236405b5ae27';
@@ -1787,6 +1787,7 @@ function renderPlayers() {
         <button class="btn primary" type="submit">Ajouter</button>
       </form>
     </div>
+    ${voteCard()}
     ${importBox}
     <div class="card stack">
       <div class="row between">
@@ -2788,6 +2789,7 @@ function renamePlayer(p, raw) {
   const old = p.name;
   const rep = x => x === old ? n : x;
   p.name = n;
+  if (state.votes) { const V = state.votes; for (const k in V.map) V.map[k] = rep(V.map[k]); if (V.seen && old in V.seen) { V.seen[n] = V.seen[old]; delete V.seen[old]; } }
   for (const r of state.history) {
     r.players = r.players.map(rep);
     if (r.bench) r.bench = r.bench.map(rep);
@@ -3003,6 +3005,10 @@ $('#main').addEventListener('click', e => {
       if (confirm(msg)) commit(() => { state.players.splice(i, 1); });
       break;
     }
+    case 'voteLoad': voteSync(true); break;
+    case 'voteStart': voteStart(); break;
+    case 'voteStop': commit(() => { state.votes.on = false; }); break;
+    case 'voteList': ui.voteList = !ui.voteList; render(); break;
     case 'allPresent': commit(() => state.players.forEach(p => { p.present = true; })); break;
     case 'allAbsent': if (confirm('Marquer tous les joueurs absents ?')) commit(() => state.players.forEach(p => { p.present = false; })); break;
     case 'toggleImport': ui.showImport = !ui.showImport; render(); if (ui.showImport) { const t = $('#importText'); if (t) t.focus(); } break;
@@ -3055,6 +3061,8 @@ $('#main').addEventListener('click', e => {
 
 $('#main').addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset.vote) { voteChoose(el.dataset.vote, el.value); return; }
+  if (el.id === 'voteEv') return;
   if (el.id === 'swapGone') { ui.swapGone = el.checked; return; }
   if (el.id === 'teamFilter') { ui.teamFilter = el.value; render(); return; }
   if (el.id === 'playerSort') { ui.playerSort = el.value; try { localStorage.setItem(STORE_KEY + '-sort', el.value); } catch (err) {} render(); return; }
@@ -3599,12 +3607,150 @@ function cloudCard() {
     <div><button class="btn primary" data-action="cptAdd">Créer</button></div></div>` : ''}`;
 }
 
+/* =====================================================================
+   Votes du planning ASLM Volley (lecture seule) : on part de personne,
+   puis ceux qui votent « Présent » dans le planning sont coches ici.
+   Un joueur coche ou decoche a la main le reste, sauf si son vote change.
+   ===================================================================== */
+const VOTE_KEY = 'AIzaSyDV3WxpQMUkuRI_oLz7CjuDmT1ArCfOm_A', VOTE_API = 'https://firestore.googleapis.com/v1/projects/aslm-volley/databases/(default)/documents/pres?pageSize=300&mask.fieldPaths=n&mask.fieldPaths=q&mask.fieldPaths=r&mask.fieldPaths=t';
+const VOTE_PLAN = 'https://aslmvolleyball06.github.io/creneaux.json', VOTE_JETON = 'aslm-votes-jeton';
+const vote = { l: null, ev: [], at: null, err: '', busy: false };
+const voteOn = () => !!(state.votes && state.votes.on);
+const voteStarted = () => !!(state.current || state.history.length);
+const voteIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function voteToken() {
+  let old = ''; try { old = localStorage.getItem(VOTE_JETON) || ''; } catch (e) {}
+  if (vote.tok && vote.tokEnd > Date.now()) return vote.tok;
+  const keep = (tok, ref, sec) => { vote.tok = tok; vote.tokEnd = Date.now() + (Number(sec) - 120) * 1000; try { localStorage.setItem(VOTE_JETON, ref); } catch (e) {} return tok; };
+  if (old) {
+    const r = await cloudFetch('https://securetoken.googleapis.com/v1/token?key=' + VOTE_KEY, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(old) });
+    if (r.ok) { const j = await r.json(); return keep(j.id_token, j.refresh_token, j.expires_in); }
+    if (r.status !== 400) throw new Error('acces');
+  }
+  const r = await cloudFetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + VOTE_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
+  if (!r.ok) throw new Error('acces');
+  const j = await r.json(); return keep(j.idToken, j.refreshToken, j.expiresIn);
+}
+async function voteRead() {
+  const tok = await voteToken(), best = new Map(); let page = '';
+  do {
+    const r = await cloudFetch(VOTE_API + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok } });
+    if (!r.ok) { vote.tok = ''; throw new Error('lecture'); }
+    const j = await r.json(); page = j.nextPageToken || '';
+    for (const d of j.documents || []) {
+      const f = d.fields || {}, n = normName((f.n || {}).stringValue).slice(0, 40), q = Number((f.q || {}).integerValue) || 0, m = ((f.r || {}).mapValue || {}).fields || {}, r = {};
+      if (!n) continue;
+      for (const k of Object.keys(m)) if (typeof m[k].stringValue === 'string') r[k] = m[k].stringValue;
+      const k = voteNorm(n) + '|' + q, t = Date.parse((f.t || {}).timestampValue) || 0, o = best.get(k);
+      if (!o || t > o.t) best.set(k, { k, n, q, r, t }); // meme regle que le planning : la fiche la plus recente
+    }
+  } while (page);
+  // dates proposees : evenements du club, puis les dates ou quelqu'un a repondu
+  const ev = new Map(), min = voteIso(new Date());
+  try { const c = await (await cloudFetch(VOTE_PLAN)).json(); for (const x of c.rotation || []) if (x.tag && x.date >= min) ev.set('t' + x.date + '-' + x.gymnase, x.tag); } catch (e) {}
+  for (const v of best.values()) for (const k of Object.keys(v.r)) if (/^t\d{4}-\d\d-\d\d-/.test(k) && k.slice(1, 11) >= min && !ev.has(k)) ev.set(k, '');
+  vote.ev = [...ev].map(([id, tag]) => ({ id, tag })).sort((a, b) => (!a.tag - !b.tag) || a.id.localeCompare(b.id));
+  vote.l = [...best.values()]; vote.at = new Date(); vote.err = '';
+}
+const voteLabel = id => {
+  const m = /^t(\d{4})-(\d\d)-(\d\d)-(.*)$/.exec(id || ''); if (!m) return '';
+  const e = vote.ev.find(x => x.id === id), tag = (e && e.tag) || (state.votes && state.votes.ev === id && state.votes.tag) || '';
+  return (tag ? tag + ' · ' : '') + new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + m[4];
+};
+const voteNorm = s => noAccents(s).toLowerCase().replace(/[^a-z]/g, '');
+const voteMots = s => noAccents(s).toLowerCase().split(/[^a-z]+/).filter(Boolean);
+// Pseudo du planning -> joueur d'ici. '' = pas trouve ou plusieurs possibles (l'organisateur choisit une fois), '-' = ne pas compter
+function voteWho(v) {
+  const c = ((state.votes || {}).map || {})[v.k];
+  if (c === '-' || (c && playerByName(c))) return c;
+  const R = rosterData || {}, team = v.q === 4 ? 'Loisir' : v.q ? 'ASLM ' + v.q : '', w = voteMots(v.n); if (!w.length) return '';
+  const alias = new Map(state.players.map(p => [p.name, [p.name]]));
+  for (let i = 0; i < 2; i++) for (const [o, n] of [...(R.renames || []), ...(R.renames2 || []), ...(R.dup || [])]) for (const [k, a] of alias) if (a.some(x => voteNorm(x) === voteNorm(n)) && !a.includes(o)) a.push(o);
+  const hit = (a, pre) => { const m = voteMots(a); return w.every((x, i) => m.includes(x) || (pre && m.some(y => y.startsWith(x)) && (x.length > 2 || i > 0))); };
+  const inTeam = l => l.filter(p => p.team === team), P = state.players;
+  const one = l => l.length === 1 ? l[0].name : '';
+  const exact = P.filter(p => alias.get(p.name).some(a => voteNorm(a) === voteNorm(v.n)));
+  const full = P.filter(p => alias.get(p.name).some(a => hit(a, false))), pre = P.filter(p => hit(alias.get(p.name).join(' '), true)); // ancien prenom + initiale du nom
+  if (inTeam(full).length > 1 || (!inTeam(full).length && full.length > 1)) return one(inTeam(exact));
+  return one(inTeam(exact)) || one(inTeam(full)) || one(full) || one(inTeam(pre));
+}
+// Met les presents a jour. reset : on part de personne
+function voteApply(reset) {
+  const V = state.votes, val = v => { const x = v.r[V.ev] || ''; return x[0] === 'P' ? 'P' : x === 'A' ? 'A' : ''; };
+  const now = {};
+  for (const v of vote.l.filter(val).sort((a, b) => a.t - b.t)) { const n = voteWho(v); if (n && n !== '-') now[n] = val(v); }
+  const old = reset ? {} : V.seen || {}, chg = [];
+  for (const p of state.players) {
+    const a = now[p.name] || '', want = a === 'P';
+    if (reset ? p.present !== want : a !== (old[p.name] || '') && p.present !== want) chg.push([p, want]);
+  }
+  const e = vote.ev.find(x => x.id === V.ev), tag = (e && e.tag) || V.tag || '';
+  if (!chg.length && JSON.stringify(now) === JSON.stringify(V.seen || {}) && tag === V.tag) { if (view === 'joueurs' && !cloudEditing()) render(); return 0; }
+  commit(() => { for (const [p, w] of chg) p.present = w; V.seen = now; V.tag = tag; });
+  return chg.length;
+}
+async function voteSync(loud) {
+  if (vote.busy) return false;
+  vote.busy = true;
+  try { await voteRead(); } catch (e) { vote.err = 'Votes du planning injoignables pour le moment.'; if (loud) toast(vote.err + ' Vérifie internet et réessaie.', true); vote.busy = false; if (view === 'joueurs' && !cloudEditing()) render(); return false; }
+  vote.busy = false;
+  if (voteOn() && !voteStarted()) {
+    const fini = state.votes.ev.slice(1, 11) < voteIso(new Date());
+    if (fini) commit(() => { state.votes.on = false; }); // la soiree est passee
+    else { const n = voteApply(false); if (loud) toast(n ? `Présents mis à jour (${n} changement${n > 1 ? 's' : ''})` : 'Déjà à jour'); }
+  } else if (view === 'joueurs' && !cloudEditing()) render();
+  return true;
+}
+async function voteStart() {
+  if (voteStarted()) { toast('Une soirée est en cours : termine-la d’abord (Classement › Terminer la soirée).', true); return; }
+  const sel = $('#voteEv'), id = sel && sel.value; if (!id) { voteSync(true); return; }
+  if (!confirm(`Partir des votes : ${voteLabel(id)} ?\nTout le monde passe en « pas présent », puis ceux qui ont voté « Présent » dans le planning sont cochés.\nAucun joueur n’est supprimé de la liste.`)) return;
+  if (!await voteSync(true)) return;
+  state.votes = { on: true, ev: id, map: (state.votes || {}).map || {}, seen: {}, tag: '' };
+  voteApply(true); const n = state.players.filter(p => p.present).length; toast(`${n} présent${n > 1 ? 's' : ''} d’après les votes. Aucun joueur n’est supprimé.`);
+}
+function voteChoose(k, val) {
+  const v = (vote.l || []).find(x => x.k === k); if (!v || !val) return;
+  commit(() => {
+    let n = val;
+    if (val === '+F' || val === '+G') {
+      n = v.n; for (let i = 2; nameTaken(n); i++) n = v.n + ' ' + i;
+      state.players.push({ name: n, level: v.q === 1 ? 'Expert' : v.q === 4 ? 'Debutant' : 'Intermediaire', sex: val === '+F' ? 'Fille' : 'Garcon', team: v.q === 4 ? 'Loisir' : v.q ? 'ASLM ' + v.q : '', present: false });
+    }
+    state.votes.map = { ...state.votes.map, [k]: n };
+  });
+  if (!voteStarted()) voteApply(false);
+}
+function voteCard() {
+  if (!cloudAllowed() || !state.players.length) return '';
+  const V = state.votes || {}, head = '<h2 style="margin:0">🗳️ Votes du planning</h2>';
+  if (!voteOn()) {
+    const opts = vote.ev.map(e => `<option value="${esc(e.id)}" ${V.ev === e.id ? 'selected' : ''}>${esc(voteLabel(e.id))}</option>`).join('');
+    return `<div class="card stack" id="voteCard">${head}<p class="muted small" style="margin:0">On part de personne : seuls ceux qui votent « Présent » dans l’appli Planning sont cochés ici, tout seuls.</p>
+      ${vote.err ? `<p class="small" style="margin:0;color:var(--red)">${vote.err}</p>` : ''}
+      <div class="row">${opts ? `<select id="voteEv" aria-label="Date du planning" style="flex:1;min-width:200px">${opts}</select><button class="btn primary" data-action="voteStart">Partir des votes</button>` : `<button class="btn primary" data-action="voteLoad">${vote.at ? 'Aucune date à venir : réessayer' : 'Voir les votes'}</button>`}</div></div>`;
+  }
+  const L = (vote.l || []).filter(v => v.r[V.ev]).map(v => ({ v, who: voteWho(v), p: v.r[V.ev][0] === 'P' })).sort((a, b) => !!a.who - !!b.who || b.p - a.p || a.v.n.localeCompare(b.v.n, 'fr'));
+  const names = state.players.map(p => p.name).sort((a, b) => a.localeCompare(b, 'fr'));
+  const line = x => `<div class="row between" style="gap:8px"><span>${x.p ? '✅' : '❌'} <b>${esc(x.v.n)}</b> <span class="muted small">${x.v.q === 4 ? 'Loisir' : x.v.q ? 'ASLM ' + x.v.q : ''}</span></span>
+    <select data-vote="${esc(x.v.k)}" aria-label="Joueur pour ${esc(x.v.n)}" style="flex:0 1 240px;min-width:150px">${x.who ? '' : '<option value="" selected>Choisir le joueur…</option>'}${names.map(n => `<option value="${esc(n)}" ${n === x.who ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="+F">➕ Nouvelle joueuse</option><option value="+G">➕ Nouveau joueur</option><option value="-" ${x.who === '-' ? 'selected' : ''}>Ne pas compter</option></select></div>`;
+  const inc = L.filter(x => !x.who), ok = L.filter(x => x.who), nP = L.filter(x => x.p).length, nA = L.length - nP;
+  const etat = voteStarted() ? '⏸ La soirée a commencé : les votes ne changent plus rien.' : vote.err ? '⚠️ ' + vote.err : vote.at ? `Mis à jour à ${vote.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, puis chaque minute.` : 'Lecture des votes…';
+  return `<div class="card stack" id="voteCard"><div class="row between">${head}<div class="row"><button class="btn" data-action="voteLoad">Actualiser</button><button class="btn" data-action="voteStop">Arrêter</button></div></div>
+    <p style="margin:0"><b>${esc(voteLabel(V.ev))}</b><br>${vote.l ? `✅ ${nP} présent${nP > 1 ? 's' : ''} · ❌ ${nA} absent${nA > 1 ? 's' : ''}` : ''} <span class="muted small">${etat}</span></p>
+    ${inc.length ? `<div class="warn stack" style="margin:0"><span>Qui est-ce ? À choisir une seule fois :</span>${inc.map(line).join('')}</div>` : ''}
+    ${ok.length ? `<div><button class="btn" data-action="voteList">${ui.voteList ? 'Cacher' : 'Voir'} qui a voté (${ok.length})</button></div>${ui.voteList ? ok.map(line).join('') : ''}` : ''}</div>`;
+}
+const voteTick = () => { if (authOk() && cloudAllowed() && !document.hidden && voteOn() && !voteStarted() && !cloud.ask && !cloudEditing()) voteSync(false); };
+setInterval(voteTick, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(voteTick, 1500); });
+
 // Acces pour les tests automatiques
 window.BeachEngine = Engine;
 window.BeachApp = { get state() { return state; }, set state(s) { state = migrate(s); save(); render(); }, defaultState, examplePlayers, parseImport };
 
 render();
-unlockRoster();
+unlockRoster().then(voteTick);
 cloudStart();
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});</script>
